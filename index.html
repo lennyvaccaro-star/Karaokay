@@ -8,7 +8,7 @@
 <meta name="author" content="Lenny Vaccaro">
 <meta name="theme-color" content="#0d0c10">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -63,6 +63,27 @@ input[type=range]{width:100%;accent-color:var(--acc);height:30px}
 /* mot-symbole : la boule remplace le o */
 .wm{font-weight:600;letter-spacing:-.035em;white-space:nowrap;line-height:1}
 .wm .o{display:inline-block;width:.5em;height:.5em;margin:0 .035em;border-radius:50%;vertical-align:-.005em;background:radial-gradient(circle at 34% 30%,#ffd6bd,var(--acc) 45%,#e8453c);box-shadow:0 0 .35em rgba(255,106,77,.55)}
+
+
+/* logo (pièces découpées, teintées en CSS) */
+.pc,.logo,.mini{-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+.logo{margin:0;width:clamp(250px,52vw,560px);aspect-ratio:951/496;background:var(--ink);-webkit-mask-image:url(icons/logo/full.png);mask-image:url(icons/logo/full.png);filter:drop-shadow(0 0 40px rgba(255,122,92,.18))}
+.brand{display:inline-flex;align-items:center;gap:10px;background:none;border:0;padding:0;flex:none}
+.brand img{width:44px;height:44px;border-radius:12px;display:block;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+.brand .mini{width:96px;aspect-ratio:951/496;background:var(--ink);-webkit-mask-image:url(icons/logo/full.png);mask-image:url(icons/logo/full.png)}
+#splash{position:fixed;inset:0;z-index:200;background:#f6f1e7;display:grid;place-items:center;transition:transform .75s cubic-bezier(.7,0,.25,1)}
+#splash.out{transform:translateY(-100%)}
+#splash .skip{position:absolute;left:0;right:0;bottom:calc(22px + var(--sb));text-align:center;color:#8c857a;font-size:13px}
+.sbox{position:relative;width:min(86vw,760px);aspect-ratio:951/496}
+.pc{position:absolute;background:#121014;opacity:0;animation-fill-mode:both}
+.pc.l{transform-origin:50% 100%;animation:drop .62s cubic-bezier(.3,.0,.4,1) both}
+.pc.m{transform-origin:50% 100%;animation:run .85s cubic-bezier(.25,.6,.35,1) both,sing .45s ease-in-out 2 none;animation-delay:.95s,1.8s}
+.pc.s{animation:star .5s cubic-bezier(.2,1.4,.4,1) both,twinkle 1.2s ease-in-out 2.1s infinite;animation-delay:1.65s,2.15s}
+@keyframes drop{0%{opacity:0;transform:translateY(-160%)}35%{opacity:1}62%{transform:translateY(0) scale(1.1,.82)}76%{transform:translateY(-14%) scale(.95,1.06)}89%{transform:translateY(0) scale(1.03,.97)}100%{opacity:1;transform:none}}
+@keyframes run{0%{opacity:1;transform:translate(-115vw,-40%) rotate(-14deg)}45%{transform:translate(-30%,-55%) rotate(-4deg)}72%{transform:translate(0,0) scale(1.07,.88) rotate(2deg)}86%{transform:translate(0,-6%) scale(.97,1.03)}100%{opacity:1;transform:none}}
+@keyframes sing{0%,100%{transform:none}50%{transform:translateY(-4%) rotate(-3deg) scale(1.02)}}
+@keyframes star{0%{opacity:0;transform:scale(0) rotate(-120deg)}70%{opacity:1;transform:scale(1.35) rotate(12deg)}100%{opacity:1;transform:none}}
+@keyframes twinkle{0%,100%{transform:none}50%{transform:scale(.8) rotate(20deg)}}
 
 /* ---------- Accueil ---------- */
 #home{position:relative;z-index:1;min-height:100svh;display:grid;grid-template-rows:1fr auto;padding:calc(20px + var(--st)) max(20px,var(--sr)) calc(16px + var(--sb)) max(20px,var(--sl))}
@@ -233,7 +254,7 @@ ol.how li{margin:3px 0}
 /* ---------- Téléphone-micro ---------- */
 #micApp{position:relative;z-index:1;min-height:100svh;display:flex;flex-direction:column;padding:calc(14px + var(--st)) max(20px,var(--sr)) calc(18px + var(--sb)) max(20px,var(--sl))}
 .mtop{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.mtop .wm{font-size:22px}
+.mtop .brand img{width:36px;height:36px;border-radius:10px}.mtop .brand .mini{width:84px}
 .mstart{flex:1;display:grid;align-content:center;gap:18px;max-width:460px;width:100%;margin:0 auto;padding:20px 0}
 .mstart h1{font-size:clamp(28px,8vw,38px);font-weight:600;letter-spacing:-.025em;line-height:1.08;margin:0;text-wrap:balance}
 .avs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
@@ -262,10 +283,13 @@ details.fx[open]{padding-bottom:16px}
 <body>
 <div class="glow" aria-hidden="true"><i></i><i></i><i></i></div>
 
+<!-- ========== Ouverture animée ========== -->
+<div id="splash" hidden><div class="sbox" id="sbox"></div><div class="skip">Touchez pour passer</div></div>
+
 <!-- ========== Accueil ========== -->
 <section id="home" hidden>
   <main class="hero">
-    <h1 class="mark wm" id="mark" aria-label="Karaokay"></h1>
+    <h1 class="logo" role="img" aria-label="Karaokay"></h1>
     <p class="sub">Le karaoké où les téléphones deviennent des micros. Chantez le plus de paroles, gagnez des points.</p>
     <button class="btn pri play" id="bPlay">Jouer</button>
     <button class="alt" id="bBeMic">J'ai un code : ce téléphone devient un micro</button>
@@ -298,7 +322,7 @@ details.fx[open]{padding-bottom:16px}
   </div>
 
   <div class="hud top">
-    <button class="wm fade" id="bHome" aria-label="Retour à l'accueil">kara<span class="o"></span>kay</button>
+    <button class="brand fade" id="bHome" aria-label="Retour à l'accueil"><img src="icons/icon-192.png" alt=""></button>
     <div class="board" id="board"></div>
     <div class="acts fade">
       <button class="ib" id="bSearch" aria-label="Chercher un son"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
@@ -378,7 +402,7 @@ details.fx[open]{padding-bottom:16px}
 
 <!-- ========== Téléphone-micro ========== -->
 <section id="micApp" hidden>
-  <div class="mtop"><span class="wm">kara<span class="o"></span>kay</span><span class="status" id="mStatus"><i></i><span>Hors ligne</span></span></div>
+  <div class="mtop"><span class="brand"><img src="icons/icon-192.png" alt=""><span class="mini"></span></span><span class="status" id="mStatus"><i></i><span>Hors ligne</span></span></div>
   <div class="mstart" id="mStart">
     <h1>Ton téléphone devient un micro</h1>
     <div class="field" style="margin:0"><label for="mCode">Code de la salle</label><input type="text" id="mCode" maxlength="5" autocapitalize="characters" autocomplete="off" placeholder="Ex. K7Q2M" style="text-transform:uppercase;letter-spacing:.2em;font-weight:700"></div>

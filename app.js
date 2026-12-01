@@ -184,55 +184,22 @@ function openSheet(title, body, onClose) {
 }
 
 // =====================================================================
-//                     ACCUEIL : la boule écrit le logo
+//              OUVERTURE : le logo de Karaokay s'assemble
 // =====================================================================
-function homeIntro() {
-  const home = $('#home'), mark = $('#mark');
-  mark.innerHTML = 'kara'.split('').map((c) => `<span class="l">${c}</span>`).join('') + '<span class="slot"></span>' + 'kay'.split('').map((c) => `<span class="l">${c}</span>`).join('') + '<i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="b"></i>';
-  const ls = [...mark.querySelectorAll('.l')], slot = mark.querySelector('.slot'), ball = mark.querySelector('.b'), dots = [...mark.querySelectorAll('.d')];
-  slot.style.height = '.5em'; slot.style.verticalAlign = '-.005em';
-  let geo = null, finished = false;
-  const measure = () => {
-    const fs = parseFloat(getComputedStyle(mark).fontSize), S = fs * 0.5, top = slot.offsetTop;
-    const c = (e) => e.offsetLeft + e.offsetWidth / 2;
-    const pts = [{ x: c(ls[0]) - fs * 0.9, y: top }, ...ls.slice(0, 4).map((e) => ({ x: c(e), y: top })), { x: c(slot), y: top + S / 2 }];
-    geo = { fs, S, top, pts };
-    const a = pts[2], b = pts[5], H = fs * 0.62;
-    dots.forEach((d, i) => { const t = 0.16 + i * 0.16; d.style.left = (a.x + (b.x - a.x) * t) + 'px'; d.style.top = (a.y - S * 0.35 + (b.y - a.y) * t - H * 4 * t * (1 - t)) + 'px'; d.style.setProperty('--o', (0.25 + i * 0.15).toFixed(2)); });
-    if (finished) place(5, 1);
-  };
-  const place = (k, u) => {           // saut de pts[k-1] vers pts[k], u ∈ [0,1]
-    const { fs, S, pts } = geo, a = pts[k - 1], b = pts[k], last = k === pts.length - 1;
-    const sc = last ? 0.55 + 0.45 * u : 0.55, H = fs * (last ? 0.55 : 0.4);
-    const x = a.x + (b.x - a.x) * u, yb = a.y + (b.y - a.y) * u - H * 4 * u * (1 - u);
-    const cy = last && u === 1 ? b.y : yb - (S * sc) / 2;
-    ball.style.transform = `translate(${x - S / 2}px,${cy - S / 2}px) scale(${sc})`;
-  };
-  const done = () => {
-    if (finished) return; finished = true;
-    ls.forEach((l) => l.classList.add('on')); place(5, 1); mark.classList.add('done'); home.classList.add('ready');
-  };
-  const go = () => {
-    measure();
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return; }
-    const hop = 0.24, t0 = performance.now() + 200; let lit = false;
-    const tick = (now) => {
-      if (finished) return;
-      const t = (now - t0) / 1000;
-      if (t < 0) { place(1, 0); requestAnimationFrame(tick); return; }
-      const k = 1 + Math.floor(t / hop), u = (t % hop) / hop;
-      if (k >= geo.pts.length) { done(); return; }
-      if (k >= 2) ls[k - 2] && ls[k - 2].classList.add('on');
-      if (k === 5 && u > 0.5 && !lit) { lit = true; ls.slice(4).forEach((l, i) => setTimeout(() => l.classList.add('on'), i * 70)); }
-      place(k, u);
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  };
-  home.addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) done(); });
-  addEventListener('resize', () => geo && measure());
-  const f = document.fonts && document.fonts.load ? Promise.race([document.fonts.load('600 100px Outfit'), new Promise((r) => setTimeout(r, 900))]) : Promise.resolve();
-  f.then(go, go);
+const LOGO = {"mascot": {"x": 277, "y": 7, "w": 412, "h": 274}, "l0": {"x": 7, "y": 245, "w": 287, "h": 205}, "l1": {"x": 284, "y": 284, "w": 119, "h": 127}, "l2": {"x": 396, "y": 284, "w": 116, "h": 122}, "l3": {"x": 505, "y": 286, "w": 117, "h": 119}, "l4": {"x": 616, "y": 276, "w": 120, "h": 138}, "l5": {"x": 729, "y": 295, "w": 112, "h": 118}, "l6": {"x": 750, "y": 302, "w": 187, "h": 186}, "star": {"x": 858, "y": 239, "w": 86, "h": 86}, "_box": {"w": 951, "h": 496}};
+function splashIntro(done) {
+  const sp = $('#splash'), box = $('#sbox'), B = LOGO._box;
+  sp.hidden = false;
+  const order = ['l0', 'l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'mascot', 'star'];
+  box.innerHTML = order.map((k, i) => {
+    const p = LOGO[k], cls = k === 'mascot' ? 'm' : k === 'star' ? 's' : 'l';
+    const st = `left:${(p.x / B.w * 100).toFixed(3)}%;top:${(p.y / B.h * 100).toFixed(3)}%;width:${(p.w / B.w * 100).toFixed(3)}%;height:${(p.h / B.h * 100).toFixed(3)}%;-webkit-mask-image:url(icons/logo/${k}.png);mask-image:url(icons/logo/${k}.png);${cls === 'l' ? `animation-delay:${(0.15 + i * 0.09).toFixed(2)}s` : ''}`;
+    return `<i class="pc ${cls}" style="${st}"></i>`;
+  }).join('');
+  let ended = false;
+  const end = () => { if (ended) return; ended = true; sp.classList.add('out'); done(); setTimeout(() => sp.remove(), 800); };
+  sp.addEventListener('pointerdown', end, { once: true });
+  setTimeout(end, matchMedia('(prefers-reduced-motion: reduce)').matches ? 900 : 3300);
 }
 
 // =====================================================================
@@ -340,7 +307,7 @@ function startMicMode() {
 function startHost() {
   const home = $('#home'), game = $('#game');
   home.hidden = false;
-  homeIntro();
+  splashIntro(() => home.classList.add('ready'));
 
   // ---------- état ----------
   let cur = null;
