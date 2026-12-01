@@ -435,7 +435,7 @@ function startMicMode() {
   const saved = store.get('micFx', {});
   if (saved.v !== 2) { delete saved.key; delete saved.scale; }
   const fx = Object.assign(defFx(), saved);
-  let stream = null, peer = null, conn = null, muted = false, retryT = null;
+  let stream = null, peer = null, conn = null, muted = false, retryT = null, pcm = null, micCtx = null, capNode = null;
 
   const send = (m) => { try { if (conn && conn.open) conn.send(m); } catch {} };
   const panel = fxPanel(fx, () => { store.set('micFx', fx); send({ t: 'fx', fx }); });
@@ -452,10 +452,17 @@ function startMicMode() {
       conn = peer.connect(hostId, { reliable: true });
       conn.on('open', () => {
         setStatus('Connecté', 'ok');
-        send({ t: 'hi', pid, name: nameIn.value.trim() || 'Micro', av, fx, muted });
-        const call = peer.call(hostId, stream, { sdpTransform: lowLatencySDP });
-        call.on('close', () => retry('Appel terminé'));
-        call.on('error', () => retry('Appel coupé'));
+        send({ t: 'hi', pid, name: nameIn.value.trim() || 'Micro', av, fx, muted, sr: micCtx ? micCtx.sampleRate : 48000, direct: !!capNode });
+        if (capNode) {
+          // voix en direct : paquets de 5 ms sur un canal sans réserve
+          pcm = peer.connect(hostId, { reliable: false, serialization: 'raw', label: 'pcm', metadata: { kind: 'pcm' } });
+          pcm.on('open', () => setStatus('Connecté · voix en direct', 'ok'));
+          pcm.on('close', () => { pcm = null; });
+        } else {
+          const call = peer.call(hostId, stream, { sdpTransform: lowLatencySDP });
+          call.on('close', () => retry('Appel terminé'));
+          call.on('error', () => retry('Appel coupé'));
+        }
       });
       conn.on('data', onHost);
       conn.on('close', () => retry('Jeu déconnecté'));
@@ -469,6 +476,7 @@ function startMicMode() {
   function retry(msg) { setStatus(msg, 'err'); clearTimeout(retryT); retryT = setTimeout(connect, 3000); }
   function onHost(m) {
     if (!m || typeof m !== 'object') return;
+    if (m.t === 'ping') send({ t: 'pong', ts: m.ts });
     if (m.t === 'line') { $('#mLc').textContent = m.c || '♪'; $('#mLn').textContent = m.n || ''; }
     if (m.t === 'song') { $('#mLc').textContent = m.title ? '♪ ' + m.title : 'En attente du prochain son'; $('#mLn').textContent = ''; }
     if (m.t === 'fx' && m.fx) { panel.sync(m.fx); store.set('micFx', fx); }
@@ -500,8 +508,17 @@ function startMicMode() {
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1, latency: 0 } }); }
     catch { toast('Autorise le micro pour chanter'); return; }
     try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(stream).connect(an);
+      let ctx; try { ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0 }); } catch { ctx = new (window.AudioContext || window.webkitAudioContext)(); }
+      micCtx = ctx; try { await ctx.resume(); } catch {}
+      const msrc = ctx.createMediaStreamSource(stream);
+      const an = ctx.createAnalyser(); an.fftSize = 512; msrc.connect(an);
+      try {
+        await ctx.audioWorklet.addModule('pcm-worklet.js?v=12');
+        capNode = new AudioWorkletNode(ctx, 'kk-capture', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+        const sink = ctx.createGain(); sink.gain.value = 0;
+        msrc.connect(capNode); capNode.connect(sink); sink.connect(ctx.destination);
+        capNode.port.onmessage = (e) => { if (pcm && pcm.open && !muted) { try { pcm.send(e.data); } catch {} } };
+      } catch { capNode = null; }
       const buf = new Float32Array(an.fftSize), me = $('#mMe');
       const loop = () => { an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; me.style.setProperty('--lv', (muted ? 0 : clamp(Math.sqrt(s / buf.length) * 5, 0, 1)).toFixed(3)); requestAnimationFrame(loop); };
       loop();
@@ -1189,7 +1206,8 @@ function startHost() {
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) { const t = i / ctx.sampleRate; d[i] = t < 0.018 ? 0 : (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2) * Math.exp(-t * 1.1); } }
     room.rev = ctx.createConvolver(); room.rev.buffer = ir;
     const revOut = ctx.createGain(); revOut.gain.value = 0.85; room.rev.connect(revOut); revOut.connect(room.master);
-    try { await ctx.audioWorklet.addModule('autotune-worklet.js?v=11'); room.worklet = true; } catch { room.worklet = false; }
+    try { await ctx.audioWorklet.addModule('autotune-worklet.js?v=12'); room.worklet = true; } catch { room.worklet = false; }
+    try { await ctx.audioWorklet.addModule('pcm-worklet.js?v=12'); room.pcmOK = true; } catch { room.pcmOK = false; }
     if (ctx.state === 'suspended') try { await ctx.resume(); } catch {}
     return ctx;
   }
@@ -1303,6 +1321,8 @@ function startHost() {
   function removeMic(id) {
     const m = room.mics.get(id); if (!m) return;
     m.chain && m.chain.stop();
+    try { m.pcmNode && m.pcmNode.disconnect(); } catch {}
+    try { m.pcmConn && m.pcmConn.close(); } catch {}
     try { m.audioEl && (m.audioEl.srcObject = null); } catch {}
     try { m.call && m.call.close(); } catch {}
     try { m.conn && m.conn.close(); } catch {}
@@ -1316,6 +1336,11 @@ function startHost() {
   const outLat = () => room.ctx ? (room.ctx.baseLatency || 0) + (room.ctx.outputLatency || 0) : 0;
   setInterval(async () => {
     for (const m of room.mics.values()) {
+      if (m.pcmNode) {
+        try { m.conn && m.conn.open && m.conn.send({ t: 'ping', ts: performance.now() }); } catch {}
+        if (m.rtt != null) m.lat = Math.round((m.rtt / 2) * 1000 + (m.bufMs || 0) + 5 + 12 + outLat() * 1000);
+        continue;
+      }
       const pc = m.call && m.call.peerConnection; if (!pc) continue;
       tightenReceivers(pc);
       try {
@@ -1354,6 +1379,7 @@ function startHost() {
     });
     peer.on('disconnected', () => { setRoomStatus('Reconnexion…'); setTimeout(() => { try { if (!peer.destroyed) peer.reconnect(); } catch {} }, 1500); });
     peer.on('connection', (conn) => {
+      if (conn.label === 'pcm' || (conn.metadata && conn.metadata.kind === 'pcm')) { setupPcm(conn); return; }
       const m = getMic(conn.peer); m.conn = conn;
       conn.on('open', () => {
         conn.send({ t: 'song', title: cur ? cur.title : '' }); conn.send(metaMsg());
@@ -1373,9 +1399,26 @@ function startHost() {
       call.on('error', () => removeMic(call.peer));
     });
   }
+  async function setupPcm(conn) {
+    const m = getMic(conn.peer); m.pcmConn = conn;
+    await ensureAudio();
+    if (!room.pcmOK) { try { conn.close(); } catch {} return; }
+    if (m.chain) m.chain.stop();
+    const node = new AudioWorkletNode(room.ctx, 'kk-player', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1] });
+    m.pcmNode = node;
+    node.port.onmessage = (e) => { if (e.data && e.data.lvl != null) m.bufMs = (e.data.lvl / room.ctx.sampleRate) * 1000; };
+    m.chain = makeChain(node, m); m.chain.set(m.fx, m.muted);
+    conn.on('data', (d) => {
+      if (d instanceof ArrayBuffer) node.port.postMessage({ pcm: d, sr: m.sr || room.ctx.sampleRate }, [d]);
+      else if (typeof Blob !== 'undefined' && d instanceof Blob) d.arrayBuffer().then((c) => node.port.postMessage({ pcm: c, sr: m.sr || room.ctx.sampleRate }, [c]));
+      else if (d && d.buffer instanceof ArrayBuffer) { const c = d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength); node.port.postMessage({ pcm: c, sr: m.sr || room.ctx.sampleRate }, [c]); }
+    });
+    conn.on('close', () => { if (m.pcmConn === conn) { try { node.disconnect(); } catch {} m.pcmNode = null; } });
+  }
   function onMicData(m, d) {
     if (!d || typeof d !== 'object') return;
-    if (d.t === 'hi') { if (d.fx) Object.assign(m.fx, sanitizeFx(d.fx)); m.muted = !!d.muted; bindPlayer(m, d.pid, d.name, d.av); }
+    if (d.t === 'hi') { if (d.fx) Object.assign(m.fx, sanitizeFx(d.fx)); m.muted = !!d.muted; if (typeof d.sr === 'number' && d.sr >= 8000 && d.sr <= 96000) m.sr = d.sr; bindPlayer(m, d.pid, d.name, d.av); }
+    if (d.t === 'pong' && typeof d.ts === 'number') m.rtt = (performance.now() - d.ts) / 1000;
     if (d.t === 'fx' && d.fx) Object.assign(m.fx, sanitizeFx(d.fx));
     if (d.t === 'mute') m.muted = !!d.v;
     if (d.t === 'bpm' && typeof d.v === 'number' && isFinite(d.v)) setBpm(d.v);
