@@ -231,6 +231,23 @@ const Snd = (() => {
 })();
 const UISound = Snd;
 
+// ---------- liaison audio la plus courte possible ----------
+// Opus en paquets de 10 ms, sans DTX, et tampon de réception réduit au minimum.
+function lowLatencySDP(sdp) {
+  const m = sdp.match(/a=rtpmap:(\d+) opus\/48000/i); if (!m) return sdp;
+  const pt = m[1];
+  sdp = sdp.replace(new RegExp('a=fmtp:' + pt + ' ([^\\r\\n]*)'), (all, p) => {
+    const kv = {}; p.split(';').forEach((x) => { const [k, v] = x.trim().split('='); if (k) kv[k] = v; });
+    Object.assign(kv, { minptime: '10', useinbandfec: '1', stereo: '0', usedtx: '0', maxaveragebitrate: '96000' });
+    return 'a=fmtp:' + pt + ' ' + Object.entries(kv).map(([k, v]) => k + '=' + v).join(';');
+  });
+  if (!/a=ptime:/.test(sdp)) sdp = sdp.replace(new RegExp('(a=rtpmap:' + pt + ' opus\\/48000[^\\r\\n]*\\r?\\n)'), '$1a=ptime:10\r\n');
+  return sdp;
+}
+function tightenReceivers(pc) {
+  try { for (const r of pc.getReceivers()) { if ('jitterBufferTarget' in r) r.jitterBufferTarget = 0; if ('playoutDelayHint' in r) r.playoutDelayHint = 0; } } catch {}
+}
+
 // ---------- avatars ----------
 const AVATARS = [
   { c: '#ff7a5c', e: 'dot', m: 'o', a: '' }, { c: '#f5b84b', e: 'happy', m: 'smile', a: 'phones' },
@@ -436,7 +453,7 @@ function startMicMode() {
       conn.on('open', () => {
         setStatus('Connecté', 'ok');
         send({ t: 'hi', pid, name: nameIn.value.trim() || 'Micro', av, fx, muted });
-        const call = peer.call(hostId, stream);
+        const call = peer.call(hostId, stream, { sdpTransform: lowLatencySDP });
         call.on('close', () => retry('Appel terminé'));
         call.on('error', () => retry('Appel coupé'));
       });
@@ -560,8 +577,11 @@ function startHost() {
 
   // ---------- lecteur YouTube ----------
   let player = null, ytReady = false;
-  const clock = { base: 0, at: performance.now(), playing: false };
-  const now = () => clock.playing ? clock.base + (performance.now() - clock.at) / 1000 : clock.base;
+  // Horloge fluide : on écoute les messages du lecteur YouTube (heure exacte d'arrivée)
+  // et on corrige la vitesse en douceur au lieu de recaler par à-coups.
+  const clock = { base: 0, at: performance.now(), playing: false, rate: 1 };
+  const now = () => clock.playing ? clock.base + ((performance.now() - clock.at) / 1000) * clock.rate : clock.base;
+  const yt = { dur: 0, rate: 1, state: -1, ad: false };
   window.onYouTubeIframeAPIReady = () => {
     const pv = { playsinline: 1, rel: 0, modestbranding: 1, fs: 0, iv_load_policy: 3, cc_load_policy: 0, controls: 1 };
     if (/^https?:/.test(location.protocol)) pv.origin = location.origin;
@@ -569,22 +589,52 @@ function startHost() {
       width: '100%', height: '100%', playerVars: pv,
       events: {
         onReady: () => { ytReady = true; if (cur) player.cueVideoById(cur.id); },
-        onStateChange: (e) => { if (e.data === 0) songEnded(); syncClock(true); poke(); },
+        onStateChange: (e) => { yt.state = e.data; if (e.data === 0 && !yt.ad) songEnded(); syncClock(true); poke(); },
         onError: () => { toast('Cette vidéo refuse la lecture intégrée, on passe à la suivante'); setTimeout(() => next(true), 1200); },
       },
     });
   };
   const yts = document.createElement('script'); yts.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(yts);
-  function syncClock(force) {
-    if (!player || !ytReady || !player.getCurrentTime) return;
-    let t = 0, s = -1;
-    try { t = player.getCurrentTime() || 0; s = player.getPlayerState(); } catch { return; }
-    const playing = s === 1, n = now();
-    if (force || !playing || !clock.playing || Math.abs(t - n) > 0.3) { clock.base = t; clock.at = performance.now(); }
-    else { clock.base = n + (t - n) * 0.25; clock.at = performance.now(); }
-    clock.playing = playing;
+
+  // Pub YouTube : la vidéo jouée n'a pas la durée du son (plus courte que ses propres paroles, ou différente de la durée connue).
+  function isAd(d) {
+    if (!cur || !d) return false;
+    if (cur.dur && Math.abs(d - cur.dur) > 3) return true;
+    const L = Ly.lines; return !!(L && L.length && d < 120 && d < L[L.length - 1].t * 0.6);
   }
-  setInterval(syncClock, 200);
+  function setAd(v) {
+    if (yt.ad === v) return;
+    yt.ad = v;
+    if (v) { clock.playing = false; clock.base = 0; setLyrMsg('Pub YouTube en cours · les paroles démarrent juste après'); clearLine(); Ly.disp = -2; }
+    else { setLyrMsg(Ly.lines || !cur ? '' : lmsg.textContent); Ly.disp = -2; resetScoring(); }
+  }
+  function sample(t, at) {                          // nouvelle position fraîche de la vidéo
+    const playing = yt.state === 1 && !yt.ad;
+    if (!playing) { clock.playing = false; clock.base = t; clock.at = at; return; }
+    const n = now(), err = t - (clock.base + ((at - clock.at) / 1000) * clock.rate);
+    if (!clock.playing || Math.abs(err) > 0.35) { clock.base = t; clock.at = at; clock.rate = yt.rate; }
+    else { clock.base = n; clock.at = performance.now(); clock.rate = yt.rate * (1 + clamp(err * 0.7, -0.06, 0.06)); }
+    clock.playing = true;
+  }
+  addEventListener('message', (e) => {
+    if (typeof e.data !== 'string' || !/youtube(-nocookie)?\.com$/.test(new URL(e.origin).hostname)) return;
+    let d; try { d = JSON.parse(e.data); } catch { return; }
+    const info = d && d.info; if (!info || typeof info !== 'object') return;
+    const at = performance.now();
+    if (typeof info.playbackRate === 'number') yt.rate = info.playbackRate || 1;
+    if (typeof info.playerState === 'number') yt.state = info.playerState;
+    if (typeof info.duration === 'number' && info.duration > 0) { yt.dur = info.duration; setAd(isAd(yt.dur)); }
+    if (typeof info.currentTime === 'number') sample(info.currentTime, at);
+  });
+  function syncClock(force) {                       // filet de sécurité (si les messages n'arrivent pas)
+    if (!player || !ytReady || !player.getCurrentTime) return;
+    let t = 0, s = -1, d = 0;
+    try { t = player.getCurrentTime() || 0; s = player.getPlayerState(); d = player.getDuration() || 0; } catch { return; }
+    yt.state = s; if (d) setAd(isAd(d));
+    if (yt.ad || s !== 1) { clock.playing = false; clock.base = yt.ad ? 0 : t; clock.at = performance.now(); return; }
+    if (force || !clock.playing || Math.abs(t - now()) > 0.6) { clock.base = t; clock.at = performance.now(); clock.rate = yt.rate; clock.playing = true; }
+  }
+  setInterval(syncClock, 300);
 
   // ---------- titres & paroles ----------
   function cleanTitle(t) {
@@ -633,7 +683,7 @@ function startHost() {
         const lw = L.words[L.words.length - 1]; L.end = lw.t + lw.d; continue;
       }
       const ws = L.text.split(/\s+/).filter(Boolean), wt2 = ws.map((w) => sylCount(w) + 0.35), tot = wt2.reduce((a, b) => a + b, 0);
-      const dur = Math.max(0.7, Math.min(gap * 0.94, tot * 0.29 + 0.3));
+      const est = tot * 0.3 + 0.3, dur = Math.max(0.7, gap < est * 1.7 ? gap - Math.min(0.35, gap * 0.12) : est * 1.15);
       let acc = L.t;
       L.words = ws.map((w, j) => { const d = (dur * wt2[j]) / tot, o = { w, t: acc, d }; acc += d; return o; });
       L.end = L.t + dur;
@@ -825,7 +875,7 @@ function startHost() {
   function renderJoined() {
     const box = $('#joined'); box.innerHTML = '';
     if (!players.size) { box.innerHTML = '<span class="muted">En attente des joueurs…</span>'; return; }
-    for (const p of players.values()) { const el = chip(p); el.querySelector('.pt').textContent = p.online ? (p.pts ? fmtPts(p.pts) + ' pts' : 'prêt') : 'hors ligne'; el.addEventListener('click', () => playerSheet(p)); box.appendChild(el); }
+    for (const p of players.values()) { const el = chip(p); const mm = [...room.mics.values()].find((x) => x.pid === p.pid); el.querySelector('.pt').textContent = p.online ? (mm && mm.lat ? '≈ ' + mm.lat + ' ms' : 'prêt') : 'hors ligne'; el.addEventListener('click', () => playerSheet(p)); box.appendChild(el); }
   }
   function animatePoints() {
     for (const p of players.values()) {
@@ -836,7 +886,7 @@ function startHost() {
   function playerSheet(p) {
     const ms = [...room.mics.values()].filter((m) => m.pid === p.pid), m = ms[0];
     const el = document.createElement('div');
-    el.innerHTML = `<div style="display:flex;align-items:center;gap:14px;margin-bottom:6px">${avatarSVG(p.av).replace('class="av"', 'style="width:56px;height:56px"')}<div><b style="font-size:18px"></b><div class="muted small">${fmtPts(p.pts)} points · ${p.online ? 'connecté' : 'hors ligne'}</div></div></div>`;
+    el.innerHTML = `<div style="display:flex;align-items:center;gap:14px;margin-bottom:6px">${avatarSVG(p.av).replace('class="av"', 'style="width:56px;height:56px"')}<div><b style="font-size:18px"></b><div class="muted small">${fmtPts(p.pts)} points · ${p.online ? 'connecté' + (m && m.lat ? ' · retard de la voix ≈ ' + m.lat + ' ms' : '') : 'hors ligne'}</div></div></div>`;
     el.querySelector('b').textContent = p.name;
     if (m) {
       const panel = fxPanel(m.fx, () => { m.chain && m.chain.set(m.fx, m.muted); try { m.conn && m.conn.open && m.conn.send({ t: 'fx', fx: m.fx }); } catch {} });
@@ -860,7 +910,8 @@ function startHost() {
     if (game.hidden) return;
     animatePoints();
     const lt = cur ? now() - (cur.offset || 0) : 0;
-    if (room.mics.size) { if (cur && Ly.lines) scoreFrame(lt); else micActivity(); }
+    if (room.mics.size) { if (cur && Ly.lines && !yt.ad) scoreFrame(lt); else micActivity(); }
+    if (yt.ad) return;
     if (!cur || !Ly.lines || !Ly.lines.length || lyrBox.classList.contains('hide')) { if (dots.style.display !== 'none') dots.style.display = 'none'; return; }
     drawLyrics(lt);
   }
@@ -882,6 +933,7 @@ function startHost() {
     for (const p of players.values()) { p.songPts = 0; p.combo = 0; }
     hideResults();
     resetLyrics();
+    yt.ad = false; yt.dur = 0; clock.playing = false; clock.base = 0;
     if (player && ytReady) player.loadVideoById(cur.id);
     hist = [{ id: song.id, title: song.title, author: song.author, dur: song.dur }, ...hist.filter((h) => h.id !== song.id)].slice(0, 40);
     store.set('hist', hist); renderLists(); renderNow();
@@ -895,7 +947,7 @@ function startHost() {
     let vd = null; try { vd = player && player.getVideoData && player.getVideoData(); } catch {}
     if (vd && vd.title) {
       song.title = vd.title; song.author = vd.author || '';
-      try { song.dur = player.getDuration() || 0; } catch {}
+
       hist = hist.map((h) => (h.id === song.id ? { ...h, title: song.title, author: song.author } : h)); store.set('hist', hist); renderLists();
       renderNow(); broadcast({ t: 'song', title: song.title }); findLyrics(song); return;
     }
@@ -1121,7 +1173,7 @@ function startHost() {
 
   async function ensureAudio() {
     if (room.ctx) { if (room.ctx.state === 'suspended') try { await room.ctx.resume(); } catch {} return room.ctx; }
-    const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    let ctx; try { ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0 }); } catch { ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); }
     room.ctx = ctx;
     room.bus = ctx.createGain();
     room.master = ctx.createGain(); room.master.gain.value = store.get('voiceVol', 1);
@@ -1254,6 +1306,28 @@ function startHost() {
     if (p && ![...room.mics.values()].some((x) => x.pid === p.pid)) { p.online = false; renderBoard(); }
     if (id === 'local') $('#bLocal').textContent = 'Micro de cet appareil';
   }
+  // latence estimée voix → haut-parleur : réseau + tampon de réception + sortie audio de cet appareil
+  const outLat = () => room.ctx ? (room.ctx.baseLatency || 0) + (room.ctx.outputLatency || 0) : 0;
+  setInterval(async () => {
+    for (const m of room.mics.values()) {
+      const pc = m.call && m.call.peerConnection; if (!pc) continue;
+      tightenReceivers(pc);
+      try {
+        const st = await pc.getStats(); let rtt = 0, jb = 0;
+        st.forEach((r) => {
+          if (r.type === 'candidate-pair' && r.state === 'succeeded' && r.nominated && r.currentRoundTripTime) rtt = r.currentRoundTripTime;
+          if (r.type === 'inbound-rtp' && r.kind === 'audio' && r.jitterBufferEmittedCount) {
+            const de = r.jitterBufferDelay - (m._jbD || 0), ce = r.jitterBufferEmittedCount - (m._jbC || 0);
+            jb = ce > 0 ? de / ce : r.jitterBufferDelay / r.jitterBufferEmittedCount; m._jbD = r.jitterBufferDelay; m._jbC = r.jitterBufferEmittedCount;
+          }
+        });
+        m.lat = Math.round((rtt / 2 + jb + 0.03 + outLat()) * 1000);
+      } catch {}
+    }
+    if (!$('#lobby').hidden) renderJoined();
+    const ol = outLat(), w = $('#latWarn');
+    if (w) w.hidden = ol < 0.08, w.textContent = `La sortie audio de cet appareil ajoute ${Math.round(ol * 1000)} ms de retard (enceinte ou casque Bluetooth ?). Branchez une enceinte par câble pour chanter sans décalage.`;
+  }, 2000);
   function broadcast(msg) { for (const m of room.mics.values()) { try { if (m.conn && m.conn.open) m.conn.send(msg); } catch {} } }
 
   function newCode() { let c = ''; const a = new Uint32Array(5); crypto.getRandomValues(a); for (const v of a) c += CODE_CHARS[v % CODE_CHARS.length]; return c; }
@@ -1287,8 +1361,8 @@ function startHost() {
     peer.on('call', async (call) => {
       const m = getMic(call.peer); m.call = call;
       await ensureAudio();
-      call.answer();
-      call.on('stream', (s) => attachStream(m, s));
+      call.answer(undefined, { sdpTransform: lowLatencySDP });
+      call.on('stream', (s) => { tightenReceivers(call.peerConnection); attachStream(m, s); });
       call.on('close', () => removeMic(call.peer));
       call.on('error', () => removeMic(call.peer));
     });
