@@ -44,29 +44,21 @@ input[type=range]{width:100%;accent-color:var(--org);height:30px}
 .small{font-size:13px}
 
 /* ---------- Intro ---------- */
-#intro{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:radial-gradient(60% 50% at 50% 45%,#2a0f12 0%,var(--bg) 70%);transition:opacity .6s,visibility .6s}
+#intro{position:fixed;inset:0;z-index:100;background:radial-gradient(70% 60% at 50% 45%,#3a0a14 0%,#14060c 55%,#0b0a10 100%);transition:opacity .6s,visibility .6s;overflow:hidden}
 #intro.out{opacity:0;visibility:hidden}
-.in-wrap{display:grid;justify-items:center;gap:22px;padding:24px}
-.in-logo{width:min(34vw,170px);aspect-ratio:1;position:relative}
-.in-logo svg{width:100%;height:100%;overflow:visible}
-.in-logo .wv{opacity:0;transform-origin:256px 262px;transform:scale(.6)}
-#intro.waves .wv{animation:wv .7s cubic-bezier(.2,.8,.2,1) forwards}
-#intro.waves .wv:nth-of-type(2){animation-delay:.12s}#intro.waves .wv:nth-of-type(3){animation-delay:.24s}
-@keyframes wv{to{opacity:1;transform:scale(1)}}
-.in-logo .mic{transform-origin:256px 400px;transform:translateY(40px) scale(.9);opacity:0;transition:transform .6s cubic-bezier(.2,1.4,.3,1),opacity .4s}
-#intro.waves .mic{transform:none;opacity:1}
-.in-logo .blogo{width:100%;height:100%;display:block;opacity:0;filter:drop-shadow(0 18px 40px rgba(255,106,61,.45))}
-#intro.waves .blogo{animation:drop 1s cubic-bezier(.3,0,.3,1) forwards}
-@keyframes drop{0%{opacity:0;transform:translateY(-120px) rotate(-30deg)}15%{opacity:1}55%{transform:translateY(0) rotate(0) scale(1.06,.9)}70%{transform:translateY(-26px) scale(.98,1.03)}85%{transform:translateY(0) scale(1.02,.97)}100%{opacity:1;transform:none}}
-.in-logo::after{content:"";position:absolute;left:12%;right:12%;bottom:-14%;height:12%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,106,61,.6),transparent);opacity:0;transition:opacity .6s .4s}
-#intro.waves .in-logo::after{opacity:1}
-.word{position:relative;font:800 clamp(30px,8.5vw,68px)/1 Unbounded,system-ui,sans-serif;letter-spacing:.02em;white-space:nowrap;padding-top:.9em}
-.word span{color:#3a3442;transition:color .15s}
-.word span.lit{color:var(--ink);text-shadow:0 0 18px rgba(255,138,61,.55)}
-.word .ib{position:absolute;left:0;top:0;width:.32em;height:.32em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe0c2,var(--org) 45%,var(--red));box-shadow:0 0 18px var(--org);will-change:transform}
-.in-tag{font-weight:700;color:var(--mute);opacity:0;transition:opacity .5s .2s;letter-spacing:.01em}
-#intro.waves .in-tag{opacity:1}
-.skip{position:absolute;bottom:calc(20px + var(--sb));color:var(--mute);font-size:13px}
+#inCv{position:absolute;inset:0;width:100%;height:100%}
+.lock{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);pointer-events:none}
+.lw{font:800 80px/1 Unbounded,system-ui,sans-serif;letter-spacing:.01em;white-space:nowrap;
+  background:linear-gradient(90deg,#ff2d3a 0%,#ff7a3d 50%,#fff3ea 50%,#fff3ea 100%);background-size:200% 100%;background-position:100% 0;
+  -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:.028em rgba(30,3,8,.8);
+  filter:drop-shadow(0 .05em 0 #4a0710) drop-shadow(0 .14em .3em rgba(0,0,0,.75));
+  opacity:0;transform:scale(2.4) rotate(-6deg);}
+#intro.name .lw{animation:nameIn .65s cubic-bezier(.2,1.3,.35,1) forwards,sweep 1.1s .55s cubic-bezier(.5,0,.3,1) forwards}
+@keyframes nameIn{0%{opacity:0;transform:scale(2.4) rotate(-6deg);filter:blur(14px) drop-shadow(0 .05em 0 #4a0710)}100%{opacity:1;transform:scale(1) rotate(-6deg)}}
+@keyframes sweep{to{background-position:0 0}}
+.in-tag{position:absolute;left:0;right:0;text-align:center;font-weight:800;color:#f3d9d4;opacity:0;transition:opacity .5s;letter-spacing:.01em;font-size:clamp(14px,3.6vw,18px)}
+#intro.tag .in-tag{opacity:1}
+.skip{position:absolute;left:0;right:0;text-align:center;bottom:calc(20px + var(--sb));color:var(--mute);font-size:13px}
 
 /* ---------- Host layout ---------- */
 .top{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--st)) max(16px,var(--sr)) 10px max(16px,var(--sl));position:sticky;top:0;z-index:20;background:rgba(11,10,16,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid #1d1a25}
@@ -207,11 +199,9 @@ a{color:var(--org)}
 
 <!-- Intro animée -->
 <div id="intro" aria-hidden="true">
-  <div class="in-wrap">
-    <div class="in-logo"><img src="icons/ball.svg" alt="" class="blogo"></div>
-    <div class="word" id="inWord"></div>
-    <div class="in-tag">Chante faux, c’est okay.</div>
-  </div>
+  <canvas id="inCv"></canvas>
+  <div class="lock" id="lock"><div class="lw" id="lw">KARAOKAY</div></div>
+  <div class="in-tag" id="inTag">Chante faux, c’est okay.</div>
   <div class="skip">Touchez pour passer</div>
 </div>
 

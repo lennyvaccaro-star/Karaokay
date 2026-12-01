@@ -125,41 +125,105 @@ function fxPanel(fx, onChange) {
   return el;
 }
 
-// ---------- intro animée ----------
+// ---------- intro animée : boule à facettes qui tourne + nom au centre ----------
 function runIntro() {
   return new Promise((done) => {
-    const intro = $('#intro'), word = $('#inWord');
-    const txt = 'KARAOKAY';
-    word.innerHTML = [...txt].map((c) => `<span>${esc(c)}</span>`).join('') + '<i class="ib"></i>';
-    const spans = [...word.querySelectorAll('span')], ball = word.querySelector('.ib');
-    let finished = false;
-    const finish = () => {
-      if (finished) return; finished = true;
-      intro.classList.add('out'); setTimeout(() => intro.remove(), 650); done();
+    const intro = $('#intro'), cv = $('#inCv'), lock = $('#lock'), lw = $('#lw'), tag = $('#inTag');
+    const g = cv.getContext('2d');
+    let W = 0, H = 0, R = 0, cx = 0, cy = 0, dpr = 1;
+    const fit = () => {
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr;
+      R = Math.min(W * 0.27, H * 0.2, 190); cx = W / 2; cy = H * 0.46;
+      lock.style.top = cy + 'px'; tag.style.top = (cy + R + 34) + 'px';
+      lw.style.fontSize = '100px';
+      const w = lw.offsetWidth || 1;                            // le nom = 1,55 × le diamètre de la boule
+      lw.style.fontSize = Math.min((100 * R * 3.1) / w, (100 * W * 0.92) / w) + 'px';
     };
-    intro.addEventListener('pointerdown', finish, { once: true });
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { spans.forEach((s) => s.classList.add('lit')); intro.classList.add('waves'); setTimeout(finish, 700); return; }
-    const pts = spans.map((s) => ({ x: s.offsetLeft + s.offsetWidth / 2, y: s.offsetTop }));
-    const hop = 0.15, fs = parseFloat(getComputedStyle(word).fontSize), bs = fs * 0.32, H = fs * 0.75;
-    const t0 = performance.now() + 250;
-    const tick = (now) => {
-      if (finished) return;
-      const t = (now - t0) / 1000;
-      if (t < 0) { ball.style.transform = `translate(${pts[0].x - bs / 2 - fs}px,${pts[0].y - bs - H}px)`; requestAnimationFrame(tick); return; }
-      const k = Math.floor(t / hop), u = (t % hop) / hop;
-      if (k >= pts.length) {
-        const last = pts[pts.length - 1];
-        ball.style.transition = 'transform .5s cubic-bezier(.5,0,.2,1), opacity .4s';
-        ball.style.transform = `translate(${last.x + fs * 0.6}px,${last.y - bs - H * 1.6}px) scale(.2)`; ball.style.opacity = '0';
-        intro.classList.add('waves'); setTimeout(finish, 1900); return;
+    // facettes (graine fixe : la même boule à chaque ouverture)
+    let seed = 7; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const rows = 17, F = [];
+    for (let i = 0; i < rows; i++) {
+      const la0 = -Math.PI / 2 + Math.PI * i / rows, la1 = la0 + Math.PI / rows, lam = (la0 + la1) / 2;
+      const n = Math.max(6, Math.round(2 * rows * Math.cos(lam)));
+      for (let j = 0; j < n; j++) {
+        const r = rnd();
+        F.push({ la0, la1, lam, lo: (2 * Math.PI * j) / n, hw: Math.PI / n, ty: r < 0.15 ? 'red' : r < 0.24 ? 'org' : r < 0.27 ? 'wine' : 'sil', jit: rnd() * 0.12 - 0.06 });
       }
-      for (let i = 0; i <= k; i++) spans[i].classList.add('lit');
-      const a = k === 0 ? { x: pts[0].x - fs, y: pts[0].y } : pts[k - 1], b = pts[k];
-      const x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u - H * 4 * u * (1 - u);
-      ball.style.transform = `translate(${x - bs / 2}px,${y - bs}px)`;
-      requestAnimationFrame(tick);
+    }
+    const L = (() => { const v = [-0.55, 0.62, 0.56], m = Math.hypot(...v); return v.map((x) => x / m); })();
+    const PAL = { sil: [[26, 12, 24], [239, 227, 230]], red: [[110, 8, 18], [255, 70, 80]], org: [[150, 50, 20], [255, 170, 110]], wine: [[45, 10, 28], [120, 30, 70]] };
+    const specks = Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 4, a: 0.12 + Math.random() * 0.4, c: Math.random() < 0.6 ? '255,60,70' : Math.random() < 0.5 ? '255,150,90' : '255,240,230', p: Math.random() * 6 }));
+    const glints = [];
+    const star = (x, y, s, a) => {
+      g.save(); g.translate(x, y); g.globalAlpha = a; g.fillStyle = '#fff';
+      g.beginPath(); g.moveTo(0, -s); g.quadraticCurveTo(s * 0.1, -s * 0.1, s, 0); g.quadraticCurveTo(s * 0.1, s * 0.1, 0, s);
+      g.quadraticCurveTo(-s * 0.1, s * 0.1, -s, 0); g.quadraticCurveTo(-s * 0.1, -s * 0.1, 0, -s); g.fill();
+      g.globalAlpha = a * 0.5; g.beginPath(); g.arc(0, 0, s * 0.35, 0, 7); g.fill(); g.restore();
     };
-    requestAnimationFrame(tick);
+    function draw(t) {
+      const th = t * 1.9;                                          // rotation de la boule
+      const pop = Math.min(1, t / 0.45), sc = 0.55 + 0.45 * (1 - Math.pow(1 - pop, 3));
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+      // reflets qui balaient la pièce
+      for (const s of specks) {
+        const x = ((s.x * (W + 60) + th * W * 0.09) % (W + 60)) - 30, y = s.y * H;
+        g.fillStyle = `rgba(${s.c},${(s.a * (0.6 + 0.4 * Math.sin(t * 5 + s.p)) * pop).toFixed(3)})`;
+        g.beginPath(); g.arc(x, y, s.r, 0, 7); g.fill();
+      }
+      // halo rouge derrière la boule
+      const halo = g.createRadialGradient(cx, cy, R * 0.6, cx, cy, R * 2.3);
+      halo.addColorStop(0, `rgba(255,45,58,${0.35 * pop})`); halo.addColorStop(1, 'rgba(255,45,58,0)');
+      g.fillStyle = halo; g.fillRect(0, 0, W, H);
+      g.save(); g.translate(cx, cy); g.scale(sc, sc); g.rotate(-0.28);
+      g.beginPath(); g.arc(0, 0, R, 0, 7); g.save(); g.clip();
+      g.fillStyle = '#12060c'; g.fillRect(-R, -R, 2 * R, 2 * R);
+      g.strokeStyle = '#07040a'; g.lineWidth = R / 95; g.lineJoin = 'round';
+      const P = (la, lo) => [R * Math.cos(la) * Math.sin(lo), -R * Math.sin(la)];
+      for (const f of F) {
+        let c = ((f.lo + f.hw + th) % (2 * Math.PI)); if (c > Math.PI) c -= 2 * Math.PI;
+        if (Math.abs(c) > Math.PI / 2 + f.hw) continue;
+        const a0 = Math.max(-Math.PI / 2, c - f.hw), a1 = Math.min(Math.PI / 2, c + f.hw);
+        if (a1 <= a0) continue;
+        const nx = Math.cos(f.lam) * Math.sin(c), ny = Math.sin(f.lam), nz = Math.cos(f.lam) * Math.cos(c);
+        const d = nx * L[0] + ny * L[1] + nz * L[2], lam = Math.max(0, d);
+        const spec = Math.pow(Math.max(0, 2 * d * nz - L[2]), 36);
+        const [lo, hi] = PAL[f.ty];
+        let k = f.ty === 'sil' ? 0.06 + 0.9 * Math.pow(lam, 1.5) + f.jit : 0.3 + 0.7 * lam + f.jit;
+        k = Math.max(0, Math.min(1, k));
+        let col = lo.map((v, i) => v + (hi[i] - v) * k);
+        col = col.map((v) => v + (255 - v) * Math.min(1, spec * 1.4));
+        g.fillStyle = `rgb(${col[0] | 0},${col[1] | 0},${col[2] | 0})`;
+        const p = [P(f.la0, a0), P(f.la0, a1), P(f.la1, a1), P(f.la1, a0)];
+        g.beginPath(); g.moveTo(...p[0]); g.lineTo(...p[1]); g.lineTo(...p[2]); g.lineTo(...p[3]); g.closePath(); g.fill(); g.stroke();
+        if (spec > 0.5 && Math.random() < 0.05) { const m = P(f.lam, c); glints.push({ x: m[0], y: m[1], s: R * (0.08 + 0.1 * spec), b: t }); }
+      }
+      // lumière : rebond rouge, brillance, bord sombre
+      let gr = g.createRadialGradient(R * 0.55, R * 0.6, 0, R * 0.55, R * 0.6, R * 0.8); gr.addColorStop(0, 'rgba(255,40,55,.55)'); gr.addColorStop(1, 'rgba(255,40,55,0)'); g.fillStyle = gr; g.fillRect(-R, -R, 2 * R, 2 * R);
+      gr = g.createRadialGradient(-R * 0.38, -R * 0.42, 0, -R * 0.38, -R * 0.42, R * 0.6); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(-R, -R, 2 * R, 2 * R);
+      gr = g.createRadialGradient(-R * 0.25, -R * 0.3, R * 0.6, -R * 0.25, -R * 0.3, R * 1.4); gr.addColorStop(0, 'rgba(5,2,6,0)'); gr.addColorStop(0.75, 'rgba(5,2,6,.55)'); gr.addColorStop(1, 'rgba(5,2,6,.9)'); g.fillStyle = gr; g.fillRect(-R, -R, 2 * R, 2 * R);
+      g.restore();
+      g.strokeStyle = 'rgba(255,74,82,.5)'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, R - 1, 0, 7); g.stroke();
+      // éclats qui scintillent
+      for (let i = glints.length - 1; i >= 0; i--) { const e = (t - glints[i].b) / 0.45; if (e >= 1) { glints.splice(i, 1); continue; } star(glints[i].x, glints[i].y, glints[i].s * Math.sin(Math.PI * e), 0.95); }
+      star(-R * 0.42, -R * 0.46, R * (0.2 + 0.05 * Math.sin(t * 7)), 0.95);
+      g.restore();
+    }
+    let finished = false, raf = 0;
+    const finish = () => { if (finished) return; finished = true; cancelAnimationFrame(raf); intro.classList.add('out'); setTimeout(() => intro.remove(), 650); done(); };
+    intro.addEventListener('pointerdown', finish, { once: true });
+    fit(); addEventListener('resize', fit);
+    if (document.fonts && document.fonts.load) document.fonts.load('800 100px Unbounded').then(fit, () => {});
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      draw(1.2); intro.classList.add('name', 'tag'); lw.style.animation = 'none'; lw.style.opacity = 1; lw.style.transform = 'rotate(-6deg)'; lw.style.backgroundPosition = '0 0';
+      setTimeout(finish, 1600); return;
+    }
+    const t0 = performance.now();
+    const loop = (now) => { const t = (now - t0) / 1000; draw(t); if (!finished) raf = requestAnimationFrame(loop); };
+    raf = requestAnimationFrame(loop);
+    setTimeout(() => intro.classList.add('name'), 700);
+    setTimeout(() => intro.classList.add('tag'), 2100);
+    setTimeout(finish, 3500);
   });
 }
 

@@ -1,5 +1,5 @@
 // Karaokay — service worker : l'appli s'ouvre même avec un réseau capricieux
-const V = 'kk-v2';
+const V = 'kk-v3';
 const SHELL = ['./', 'index.html', 'app.js', 'autotune-worklet.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/ball.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
