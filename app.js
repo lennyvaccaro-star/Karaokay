@@ -513,7 +513,7 @@ function startMicMode() {
       const msrc = ctx.createMediaStreamSource(stream);
       const an = ctx.createAnalyser(); an.fftSize = 512; msrc.connect(an);
       try {
-        await ctx.audioWorklet.addModule('pcm-worklet.js?v=12');
+        await ctx.audioWorklet.addModule('pcm-worklet.js?v=13');
         capNode = new AudioWorkletNode(ctx, 'kk-capture', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
         const sink = ctx.createGain(); sink.gain.value = 0;
         msrc.connect(capNode); capNode.connect(sink); sink.connect(ctx.destination);
@@ -907,7 +907,7 @@ function startHost() {
   function playerSheet(p) {
     const ms = [...room.mics.values()].filter((m) => m.pid === p.pid), m = ms[0];
     const el = document.createElement('div');
-    el.innerHTML = `<div style="display:flex;align-items:center;gap:14px;margin-bottom:6px">${avatarSVG(p.av).replace('class="av"', 'style="width:56px;height:56px"')}<div><b style="font-size:18px"></b><div class="muted small">${fmtPts(p.pts)} points · ${p.online ? 'connecté' + (m && m.lat ? ' · retard de la voix ≈ ' + m.lat + ' ms' : '') : 'hors ligne'}</div></div></div>`;
+    el.innerHTML = `<div style="display:flex;align-items:center;gap:14px;margin-bottom:6px">${avatarSVG(p.av).replace('class="av"', 'style="width:56px;height:56px"')}<div><b style="font-size:18px"></b><div class="muted small">${fmtPts(p.pts)} points · ${p.online ? 'connecté' + (m && m.lat ? ' · retard de la voix ≈ ' + m.lat + ' ms' : '') : 'hors ligne'}</div>${m && m.parts ? `<div class="muted small">Voix en direct · wifi ${m.parts.net} ms · réserve ${m.parts.buf} ms · sortie audio de cet appareil ${m.parts.out} ms · micro du téléphone ≈ ${m.parts.cap} ms</div>` : m && m.call ? '<div class="muted small">Liaison classique (le téléphone ne gère pas la voix en direct)</div>' : ''}</div></div>`;
     el.querySelector('b').textContent = p.name;
     if (m) {
       const panel = fxPanel(m.fx, () => { m.chain && m.chain.set(m.fx, m.muted); try { m.conn && m.conn.open && m.conn.send({ t: 'fx', fx: m.fx }); } catch {} });
@@ -1194,20 +1194,25 @@ function startHost() {
   // =================== salle des micros (WebRTC) ===================
   const room = { peer: null, code: null, ctx: null, bus: null, master: null, rev: null, worklet: false, mics: new Map(), retry: null };
 
+  function softClip(ctx, knee) {
+    const ws = ctx.createWaveShaper(), n = 2048, c = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1, ax = Math.abs(x); c[i] = ax <= knee ? x : Math.sign(x) * (knee + (1 - knee) * Math.tanh((ax - knee) / (1 - knee))); }
+    ws.curve = c; ws.oversample = 'none'; return ws;
+  }
   async function ensureAudio() {
     if (room.ctx) { if (room.ctx.state === 'suspended') try { await room.ctx.resume(); } catch {} return room.ctx; }
     let ctx; try { ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0 }); } catch { ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); }
     room.ctx = ctx;
     room.bus = ctx.createGain();
     room.master = ctx.createGain(); room.master.gain.value = store.get('voiceVol', 1);
-    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -3; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.1; lim.knee.value = 0;
+    const lim = softClip(ctx, 0.9);
     room.bus.connect(room.master); room.master.connect(lim); lim.connect(ctx.destination);
     const len = Math.floor(ctx.sampleRate * 2.6), ir = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) { const t = i / ctx.sampleRate; d[i] = t < 0.018 ? 0 : (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2) * Math.exp(-t * 1.1); } }
     room.rev = ctx.createConvolver(); room.rev.buffer = ir;
     const revOut = ctx.createGain(); revOut.gain.value = 0.85; room.rev.connect(revOut); revOut.connect(room.master);
-    try { await ctx.audioWorklet.addModule('autotune-worklet.js?v=12'); room.worklet = true; } catch { room.worklet = false; }
-    try { await ctx.audioWorklet.addModule('pcm-worklet.js?v=12'); room.pcmOK = true; } catch { room.pcmOK = false; }
+    try { await ctx.audioWorklet.addModule('autotune-worklet.js?v=13'); room.worklet = true; } catch { room.worklet = false; }
+    try { await ctx.audioWorklet.addModule('pcm-worklet.js?v=13'); room.pcmOK = true; } catch { room.pcmOK = false; }
     if (ctx.state === 'suspended') try { await ctx.resume(); } catch {}
     return ctx;
   }
@@ -1219,7 +1224,7 @@ function startHost() {
     const pres = ctx.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 3800; pres.gain.value = 3; pres.Q.value = 0.9;
     let tune = null;
     if (room.worklet) { try { tune = new AudioWorkletNode(ctx, 'mo-autotune', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] }); } catch { tune = null; } }
-    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -24; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.16; comp.knee.value = 8;
+    const comp = softClip(ctx, 0.7);                         // compression douce instantanée (aucun retard)
     const vol = ctx.createGain(), an = ctx.createAnalyser(); an.fftSize = 512;
     const revSend = ctx.createGain(), delSend = ctx.createGain(), dly = ctx.createDelay(1.5), fb = ctx.createGain(), dlp = ctx.createBiquadFilter();
     dly.delayTime.value = 0.34; dlp.type = 'lowpass'; dlp.frequency.value = 3200;
@@ -1338,7 +1343,10 @@ function startHost() {
     for (const m of room.mics.values()) {
       if (m.pcmNode) {
         try { m.conn && m.conn.open && m.conn.send({ t: 'ping', ts: performance.now() }); } catch {}
-        if (m.rtt != null) m.lat = Math.round((m.rtt / 2) * 1000 + (m.bufMs || 0) + 5 + 12 + outLat() * 1000);
+        if (m.rtt != null) {
+          m.parts = { net: Math.round((m.rtt / 2) * 1000), buf: Math.round(m.bufMs || 0), out: Math.round(outLat() * 1000), cap: 10 };
+          m.lat = m.parts.net + m.parts.buf + m.parts.out + m.parts.cap + 3;
+        }
         continue;
       }
       const pc = m.call && m.call.peerConnection; if (!pc) continue;

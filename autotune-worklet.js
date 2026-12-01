@@ -12,7 +12,7 @@ class MoAutotune extends AudioWorkletProcessor {
     this.N = 16384;                      // tampon circulaire (puissance de 2)
     this.buf = new Float32Array(this.N);
     this.w = 0;
-    this.L = Math.round(this.sr * 0.03); // fenêtre de grain ~30 ms
+    this.L = Math.round(this.sr * 0.018); // fenêtre de grain ~18 ms (retard moyen ≈ 9 ms, seulement quand l'autotune est actif)
     this.ph = 0;
     this.ratio = 1;
     this.A = new Float32Array(1024);     // signal d'analyse décimé (sr/2)
