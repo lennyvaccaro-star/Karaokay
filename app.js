@@ -151,7 +151,7 @@ function runIntro() {
         const last = pts[pts.length - 1];
         ball.style.transition = 'transform .5s cubic-bezier(.5,0,.2,1), opacity .4s';
         ball.style.transform = `translate(${last.x + fs * 0.6}px,${last.y - bs - H * 1.6}px) scale(.2)`; ball.style.opacity = '0';
-        intro.classList.add('waves'); setTimeout(finish, 1300); return;
+        intro.classList.add('waves'); setTimeout(finish, 1900); return;
       }
       for (let i = 0; i <= k; i++) spans[i].classList.add('lit');
       const a = k === 0 ? { x: pts[0].x - fs, y: pts[0].y } : pts[k - 1], b = pts[k];

@@ -55,6 +55,11 @@ input[type=range]{width:100%;accent-color:var(--org);height:30px}
 @keyframes wv{to{opacity:1;transform:scale(1)}}
 .in-logo .mic{transform-origin:256px 400px;transform:translateY(40px) scale(.9);opacity:0;transition:transform .6s cubic-bezier(.2,1.4,.3,1),opacity .4s}
 #intro.waves .mic{transform:none;opacity:1}
+.in-logo .blogo{width:100%;height:100%;display:block;opacity:0;filter:drop-shadow(0 18px 40px rgba(255,106,61,.45))}
+#intro.waves .blogo{animation:drop 1s cubic-bezier(.3,0,.3,1) forwards}
+@keyframes drop{0%{opacity:0;transform:translateY(-120px) rotate(-30deg)}15%{opacity:1}55%{transform:translateY(0) rotate(0) scale(1.06,.9)}70%{transform:translateY(-26px) scale(.98,1.03)}85%{transform:translateY(0) scale(1.02,.97)}100%{opacity:1;transform:none}}
+.in-logo::after{content:"";position:absolute;left:12%;right:12%;bottom:-14%;height:12%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,106,61,.6),transparent);opacity:0;transition:opacity .6s .4s}
+#intro.waves .in-logo::after{opacity:1}
 .word{position:relative;font:800 clamp(30px,8.5vw,68px)/1 Unbounded,system-ui,sans-serif;letter-spacing:.02em;white-space:nowrap;padding-top:.9em}
 .word span{color:#3a3442;transition:color .15s}
 .word span.lit{color:var(--ink);text-shadow:0 0 18px rgba(255,138,61,.55)}
@@ -203,25 +208,7 @@ a{color:var(--org)}
 <!-- Intro animée -->
 <div id="intro" aria-hidden="true">
   <div class="in-wrap">
-    <div class="in-logo">
-      <svg viewBox="0 0 512 512">
-        <defs>
-          <radialGradient id="ig" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#ffd2a8"/><stop offset=".35" stop-color="#ff8a3d"/><stop offset="1" stop-color="#e8333a"/></radialGradient>
-          <linearGradient id="ih" x1="0" x2="1"><stop offset="0" stop-color="#b8212a"/><stop offset=".5" stop-color="#e8333a"/><stop offset="1" stop-color="#9c1b24"/></linearGradient>
-        </defs>
-        <g fill="none" stroke-linecap="round" stroke-width="24" stroke="#ff8a3d">
-          <path class="wv" d="M181.8 187.8A105 105 0 0 1 330.2 187.8"/>
-          <path class="wv" d="M149.9 155.9A150 150 0 0 1 362.1 155.9" stroke-opacity=".6"/>
-          <path class="wv" d="M118.1 124.1A195 195 0 0 1 393.9 124.1" stroke-opacity=".3"/>
-        </g>
-        <g class="mic">
-          <path d="M230 318h52l-8 118a18 18 0 0 1-36 0z" fill="url(#ih)"/>
-          <rect x="222" y="306" width="68" height="18" rx="9" fill="#2a2634"/>
-          <circle cx="256" cy="262" r="60" fill="url(#ig)"/>
-          <ellipse cx="236" cy="240" rx="18" ry="11" fill="#fff" fill-opacity=".55" transform="rotate(-30 236 240)"/>
-        </g>
-      </svg>
-    </div>
+    <div class="in-logo"><img src="icons/ball.svg" alt="" class="blogo"></div>
     <div class="word" id="inWord"></div>
     <div class="in-tag">Chante faux, c’est okay.</div>
   </div>
