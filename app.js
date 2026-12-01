@@ -48,37 +48,91 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
 
-// ---------- petits sons d'interface (synthétisés, aucun fichier) ----------
-const UISound = (() => {
-  let ctx = null, out = null;
-  const on = () => store.get('uisnd', true) !== false;
-  const init = () => {
+// ---------- son : clics, ouverture et musique des menus (tout est synthétisé, aucun fichier) ----------
+const Snd = (() => {
+  let ctx = null, out = null, sfx = null, mus = null, rev = null, splashBus = null;
+  const uiOn = () => store.get('uisnd', true) !== false;
+  const musOn = () => store.get('music', true) !== false;
+  const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  function init() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return true; }
-    try { ctx = new (window.AudioContext || window.webkitAudioContext)(); out = ctx.createGain(); out.gain.value = 0.5; out.connect(ctx.destination); return true; } catch { return false; }
-  };
-  const tone = (f0, f1, dur, type = 'sine', vol = 0.12, when = 0) => {
+    try {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      out = ctx.createGain(); out.gain.value = 0.85; out.connect(ctx.destination);
+      sfx = ctx.createGain(); sfx.gain.value = 0.55; sfx.connect(out);
+      mus = ctx.createGain(); mus.gain.value = 0; mus.connect(out);
+      const len = Math.floor(ctx.sampleRate * 2.2), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.5); }
+      rev = ctx.createConvolver(); rev.buffer = ir; const rg = ctx.createGain(); rg.gain.value = 0.35; rev.connect(rg); rg.connect(out);
+      return true;
+    } catch { return false; }
+  }
+  const running = () => ctx && ctx.state === 'running';
+  // --- briques de base ---
+  function env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
+  function tone(f0, f1, dur, type = 'sine', vol = 0.12, when = 0, dest = sfx) {
     const t = ctx.currentTime + when, o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.02);
-  };
-  const noise = (dur, freq, vol = 0.08) => {
-    const t = ctx.currentTime, n = Math.floor(ctx.sampleRate * dur), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 4);
+    env(g, t, 0.006, vol, dur); o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.05);
+  }
+  let noiseBuf = null;
+  function noise(t, dur, type, freq, q, vol, dest) {
+    if (!noiseBuf) { noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-    f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.2; g.gain.value = vol;
-    s.buffer = b; s.connect(f); f.connect(g); g.connect(out); s.start(t);
-  };
+    s.buffer = noiseBuf; f.type = type; f.frequency.value = freq; f.Q.value = q;
+    env(g, t, 0.002, vol, dur); s.connect(f); f.connect(g); g.connect(dest); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05);
+  }
+  // --- instruments funk ---
+  function kick(t, v, d) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12); env(g, t, 0.003, 0.9 * v, 0.32); o.connect(g); g.connect(d); o.start(t); o.stop(t + 0.4); noise(t, 0.015, 'highpass', 3000, 0.7, 0.15 * v, d); }
+  function snare(t, v, d) { noise(t, 0.16, 'bandpass', 1900, 0.8, 0.5 * v, d); const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(160, t + 0.08); env(g, t, 0.002, 0.3 * v, 0.1); o.connect(g); g.connect(d); o.start(t); o.stop(t + 0.15); }
+  function hat(t, v, open, d) { noise(t, open ? 0.22 : 0.035, 'highpass', 7500, 0.6, 0.22 * v, d); }
+  function bass(t, m, dur, v, d) {
+    const f = mtof(m), o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    o1.type = 'sawtooth'; o2.type = 'square'; o1.frequency.value = f; o2.frequency.value = f / 2;
+    lp.type = 'lowpass'; lp.Q.value = 9; lp.frequency.setValueAtTime(2200, t); lp.frequency.exponentialRampToValueAtTime(280, t + 0.13);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.42 * v, t + 0.005); g.gain.setTargetAtTime(0.0001, t + dur * 0.8, 0.03);
+    o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(d); o1.start(t); o2.start(t); o1.stop(t + dur + 0.2); o2.stop(t + dur + 0.2);
+  }
+  function clav(t, notes, v, d) {
+    for (const m of notes) {
+      const o = ctx.createOscillator(), hp = ctx.createBiquadFilter(), pk = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = 'square'; o.frequency.value = mtof(m); o.detune.value = (Math.random() - 0.5) * 8;
+      hp.type = 'highpass'; hp.frequency.value = 500; pk.type = 'peaking'; pk.frequency.value = 2200; pk.gain.value = 8;
+      env(g, t, 0.003, 0.055 * v, 0.11); o.connect(hp); hp.connect(pk); pk.connect(g); g.connect(d); o.start(t); o.stop(t + 0.2);
+    }
+  }
+  function brass(t, notes, v, d, len = 0.32) {
+    for (const m of notes) for (const det of [-9, 0, 9]) {
+      const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = det;
+      lp.type = 'lowpass'; lp.Q.value = 2; lp.frequency.setValueAtTime(500, t); lp.frequency.exponentialRampToValueAtTime(4200, t + 0.05); lp.frequency.exponentialRampToValueAtTime(900, t + len);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05 * v, t + 0.012); g.gain.setTargetAtTime(0.0001, t + len * 0.7, 0.06);
+      o.connect(lp); lp.connect(g); g.connect(d); o.start(t); o.stop(t + len + 0.4);
+    }
+  }
+  function choir(t, notes, dur, v, d) {
+    const formants = [[800, 7, 1], [1150, 9, 0.55], [2900, 12, 0.22]];
+    const bus = ctx.createGain(); bus.gain.setValueAtTime(0.0001, t); bus.gain.linearRampToValueAtTime(0.6 * v, t + 0.15); bus.gain.setValueAtTime(0.6 * v, t + dur * 0.55); bus.gain.exponentialRampToValueAtTime(0.0001, t + dur); bus.connect(d); bus.connect(rev);
+    const fs = formants.map(([f, q, gg]) => { const b = ctx.createBiquadFilter(), g = ctx.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; g.gain.value = gg; b.connect(g); g.connect(bus); return b; });
+    const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 5.3; lg.gain.value = 7; lfo.connect(lg); lfo.start(t); lfo.stop(t + dur + 0.3);
+    for (const m of notes) for (const det of [-11, 0, 11]) {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = det; lg.connect(o.detune);
+      const g = ctx.createGain(); g.gain.value = 0.32; o.connect(g); fs.forEach((f) => g.connect(f)); o.start(t); o.stop(t + dur + 0.3);
+    }
+  }
+  function crash(t, v, d) { noise(t, 1.4, 'highpass', 5000, 0.5, 0.18 * v, d); }
+
+  // --- clics d'interface ---
   const KIT = {
-    tick: () => { noise(0.03, 3200, 0.14); tone(1250, 950, 0.05, 'sine', 0.05); },               // bouton classique
-    chip: () => { tone(1600, 1800, 0.045, 'sine', 0.06); },                                      // pastille
-    pri: () => { tone(523, 523, 0.12, 'triangle', 0.1); tone(784, 784, 0.22, 'triangle', 0.09, 0.07); }, // bouton principal
-    back: () => { tone(620, 380, 0.09, 'sine', 0.08); },                                         // fermer / retour
-    pop: () => { tone(380, 920, 0.08, 'sine', 0.11); noise(0.02, 2400, 0.05); },                 // avatar
-    tap: () => { tone(1050, 700, 0.04, 'square', 0.035); noise(0.025, 1800, 0.12); },            // tap tempo
-    on: () => { tone(660, 660, 0.07, 'sine', 0.08); tone(990, 990, 0.12, 'sine', 0.07, 0.06); },// micro allumé / plein écran
-    off: () => { tone(700, 420, 0.12, 'sine', 0.08); },
-    star: () => { [1318, 1568, 2093].forEach((f, i) => tone(f, f, 0.18, 'sine', 0.05, i * 0.05)); },
+    tick: () => { noise(ctx.currentTime, 0.03, 'bandpass', 3200, 1.2, 0.14, sfx); tone(1250, 950, 0.05, 'sine', 0.05); },
+    chip: () => tone(1600, 1800, 0.045, 'sine', 0.06),
+    pri: () => { tone(523, 523, 0.12, 'triangle', 0.1); tone(784, 784, 0.22, 'triangle', 0.09, 0.07); },
+    back: () => tone(620, 380, 0.09, 'sine', 0.08),
+    pop: () => { tone(380, 920, 0.08, 'sine', 0.11); noise(ctx.currentTime, 0.02, 'bandpass', 2400, 1.2, 0.05, sfx); },
+    tap: () => { tone(1050, 700, 0.04, 'square', 0.035); noise(ctx.currentTime, 0.025, 'bandpass', 1800, 1.2, 0.12, sfx); },
+    on: () => { tone(660, 660, 0.07, 'sine', 0.08); tone(990, 990, 0.12, 'sine', 0.07, 0.06); },
+    off: () => tone(700, 420, 0.12, 'sine', 0.08),
+    star: () => [1318, 1568, 2093].forEach((f, i) => tone(f, f, 0.18, 'sine', 0.05, i * 0.05)),
   };
   const kindOf = (el) => {
     if (el.matches('[data-close],#bCloseDrawer,#bHome,#mBack')) return 'back';
@@ -90,12 +144,80 @@ const UISound = (() => {
     return 'tick';
   };
   document.addEventListener('pointerdown', (e) => {
+    if (!init()) return;
+    if (musicWanted && musOn() && !playing) startMusic();
     const el = e.target.closest('button,a,.pl,summary,[role=button]');
-    if (!el || el.disabled || !on() || !init()) return;
+    if (!el || el.disabled || !uiOn()) return;
     try { KIT[kindOf(el)](); } catch {}
   }, true);
-  return { play: (k) => { if (on() && init() && KIT[k]) try { KIT[k](); } catch {} } };
+
+  // --- boucle funky des menus (E dorien, 104 BPM, 4 mesures) ---
+  const BPM = 104, STEP = 60 / BPM / 4;
+  const BASS = [ // [pas, note midi, durée en pas] pour chaque mesure
+    [[0, 40, 2], [3, 52, 1], [6, 40, 1], [8, 43, 1], [10, 45, 2], [12, 47, 1], [14, 50, 1], [15, 52, 1]],
+    [[0, 40, 2], [3, 52, 1], [6, 40, 1], [8, 38, 1], [9, 40, 1], [12, 43, 1], [14, 45, 2]],
+    [[0, 45, 2], [3, 57, 1], [6, 45, 1], [8, 47, 1], [10, 48, 1], [11, 49, 1], [14, 52, 2]],
+    [[0, 40, 2], [3, 52, 1], [5, 50, 1], [6, 52, 1], [8, 43, 1], [10, 45, 1], [12, 40, 1], [13, 43, 1], [14, 45, 1], [15, 47, 1]],
+  ];
+  const CHORD = [[64, 67, 71, 74], [64, 67, 71, 74], [61, 64, 67, 71], [64, 67, 71, 74]];
+  let playing = false, musicWanted = false, timer = null, nextT = 0, step = 0, bar = 0;
+  function sched() {
+    while (nextT < ctx.currentTime + 0.15) {
+      const s = step, b = bar % 4, sw = s % 2 ? STEP * 0.12 : 0, t = nextT + sw, d = mus;
+      if ([0, 7, 10].includes(s) || (b === 3 && s === 13) || (b === 1 && s === 14)) kick(t, s === 0 ? 1 : 0.8, d);
+      if (s === 4 || s === 12) snare(t, 1, d);
+      if (s === 9 || s === 15) snare(t, 0.18, d);
+      hat(t, s % 4 === 2 ? 0.9 : s % 2 ? 0.35 : 0.6, s === 14 && b % 2 === 1, d);
+      for (const [ps, m, len] of BASS[b]) if (ps === s) bass(t, m, len * STEP, 1, d);
+      if ([2, 5, 10, 13].includes(s)) clav(t, CHORD[b], s === 2 || s === 10 ? 1 : 0.7, d);
+      if ([1, 3, 9, 11].includes(s)) noise(t, 0.03, 'bandpass', 2600, 2, 0.06, d);
+      if (b === 3 && (s === 12 || s === 14)) brass(t, s === 12 ? [64, 68, 71, 74] : [66, 69, 73, 76], 0.9, d, 0.2);
+      if (b === 0 && s === 0 && bar > 0 && bar % 8 === 0) crash(t, 0.6, d);
+      nextT += STEP; step = (step + 1) % 16; if (step === 0) bar++;
+    }
+  }
+  function startMusic() {
+    musicWanted = true;
+    if (!musOn() || !init() || !running() || playing) return;
+    playing = true; step = 0; bar = 0; nextT = ctx.currentTime + 0.08;
+    mus.gain.cancelScheduledValues(ctx.currentTime); mus.gain.setTargetAtTime(0.32, ctx.currentTime, 0.4);
+    sched(); timer = setInterval(sched, 25);
+  }
+  function stopMusic(fast) {
+    musicWanted = false;
+    if (!playing) return;
+    playing = false;
+    const t = ctx.currentTime; mus.gain.cancelScheduledValues(t); mus.gain.setTargetAtTime(0.0001, t, fast ? 0.08 : 0.35);
+    setTimeout(() => { if (!playing) clearInterval(timer); }, fast ? 400 : 1500);
+  }
+
+  // --- sons de l'ouverture ---
+  function splash(timeline) {
+    if (!init() || !running()) return;
+    splashBus = ctx.createGain(); splashBus.gain.value = uiOn() ? 0.9 : 0; splashBus.connect(out);
+    const t0 = ctx.currentTime, d = splashBus;
+    const plips = [64, 67, 69, 71, 74, 76, 79];
+    timeline.letters.forEach((lt, i) => {
+      const t = t0 + lt, f = mtof(plips[i]);
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle';
+      o.frequency.setValueAtTime(f * 0.6, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.04);
+      env(g, t, 0.004, 0.26, 0.18); o.connect(g); g.connect(d); g.connect(rev); o.start(t); o.stop(t + 0.25);
+      noise(t, 0.02, 'bandpass', 2500, 1.5, 0.05, d);
+    });
+    const th = t0 + timeline.land;                 // le personnage touche le mot : hit funk + chœur
+    kick(th, 0.8, d); crash(th, 0.5, d);
+    brass(th, [52, 56, 59, 62, 66], 0.55, d, 0.42);
+    bass(th, 28, 0.5, 0.6, d);
+    choir(th + 0.03, [64, 68, 71, 76], 2.4, 0.95, d);
+    kick(t0 + timeline.hop, 0.5, d);              // petit rebond
+    [1318, 1760, 2637].forEach((f, i) => tone(f, f, 0.25, 'sine', 0.05, timeline.star - (ctx.currentTime - t0) + i * 0.06, d));
+  }
+  function fadeSplash() { if (splashBus) splashBus.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.25); }
+
+  const unlock = async () => { if (!init()) return false; try { await ctx.resume(); } catch {} return running(); };
+  return { init, unlock, running, play: (k) => { if (uiOn() && init() && KIT[k]) try { KIT[k](); } catch {} }, startMusic, stopMusic, splash, fadeSplash, isMusicOn: musOn };
 })();
+const UISound = Snd;
 
 // ---------- avatars ----------
 const AVATARS = [
@@ -237,18 +359,30 @@ function openSheet(title, body, onClose) {
 // =====================================================================
 const LOGO = {"mascot": {"x": 277, "y": 7, "w": 412, "h": 274}, "l0": {"x": 7, "y": 245, "w": 287, "h": 205}, "l1": {"x": 284, "y": 284, "w": 119, "h": 127}, "l2": {"x": 396, "y": 284, "w": 116, "h": 122}, "l3": {"x": 505, "y": 286, "w": 117, "h": 119}, "l4": {"x": 616, "y": 276, "w": 120, "h": 138}, "l5": {"x": 729, "y": 295, "w": 112, "h": 118}, "l6": {"x": 750, "y": 302, "w": 187, "h": 186}, "star": {"x": 858, "y": 239, "w": 86, "h": 86}, "_box": {"w": 951, "h": 496}};
 function splashIntro(done) {
-  const sp = $('#splash'), box = $('#sbox'), B = LOGO._box;
+  const sp = $('#splash'), box = $('#sbox'), B = LOGO._box, tapin = $('#tapin');
   sp.hidden = false;
   const order = ['l0', 'l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'mascot', 'star'];
-  box.innerHTML = order.map((k, i) => {
-    const p = LOGO[k], cls = k === 'mascot' ? 'm' : k === 'star' ? 's' : 'l';
-    const st = `left:${(p.x / B.w * 100).toFixed(3)}%;top:${(p.y / B.h * 100).toFixed(3)}%;width:${(p.w / B.w * 100).toFixed(3)}%;height:${(p.h / B.h * 100).toFixed(3)}%;-webkit-mask-image:url(icons/logo/${k}.png);mask-image:url(icons/logo/${k}.png);${cls === 'l' ? `animation-delay:${(0.15 + i * 0.09).toFixed(2)}s` : ''}`;
-    return `<i class="pc ${cls}" style="${st}"></i>`;
-  }).join('');
-  let ended = false;
-  const end = () => { if (ended) return; ended = true; sp.classList.add('out'); done(); setTimeout(() => sp.remove(), 800); };
-  sp.addEventListener('pointerdown', end, { once: true });
-  setTimeout(end, matchMedia('(prefers-reduced-motion: reduce)').matches ? 900 : 3300);
+  let ended = false, started = false;
+  const end = () => { if (ended) return; ended = true; Snd.fadeSplash(); sp.classList.add('out'); done(); setTimeout(() => sp.remove(), 800); };
+  const start = () => {
+    if (started) return; started = true;
+    tapin.hidden = true;
+    box.innerHTML = order.map((k, i) => {
+      const p = LOGO[k], cls = k === 'mascot' ? 'm' : k === 'star' ? 's' : 'l';
+      const st = `left:${(p.x / B.w * 100).toFixed(3)}%;top:${(p.y / B.h * 100).toFixed(3)}%;width:${(p.w / B.w * 100).toFixed(3)}%;height:${(p.h / B.h * 100).toFixed(3)}%;-webkit-mask-image:url(icons/logo/${k}.png);mask-image:url(icons/logo/${k}.png);${cls === 'l' ? `animation-delay:${(0.15 + i * 0.09).toFixed(2)}s` : ''}`;
+      return `<i class="pc ${cls}" style="${st}"></i>`;
+    }).join('');
+    Snd.splash({ letters: order.slice(0, 7).map((_, i) => 0.15 + i * 0.09 + 0.385), land: 1.34, hop: 1.74, star: 2.0 });
+    setTimeout(() => sp.addEventListener('pointerdown', end, { once: true }), 300);
+    setTimeout(end, matchMedia('(prefers-reduced-motion: reduce)').matches ? 1200 : 3600);
+  };
+  // Les navigateurs n'autorisent le son qu'après un geste : on demande un toucher pour entrer.
+  Snd.init();
+  if (Snd.running()) { start(); return; }
+  tapin.hidden = false;
+  const go = async () => { removeEventListener('keydown', go); await Snd.unlock(); start(); };
+  sp.addEventListener('pointerdown', go, { once: true });
+  addEventListener('keydown', go, { once: true });
 }
 
 // =====================================================================
@@ -356,7 +490,7 @@ function startMicMode() {
 function startHost() {
   const home = $('#home'), game = $('#game');
   home.hidden = false;
-  splashIntro(() => home.classList.add('ready'));
+  splashIntro(() => { home.classList.add('ready'); Snd.startMusic(); });
 
   // ---------- état ----------
   let cur = null;
@@ -380,7 +514,7 @@ function startHost() {
   $('#bBeMic').addEventListener('click', () => { location.href = location.pathname + '?mic=' + (store.get('lastCode', '') || ''); });
   $('#bHome').addEventListener('click', () => {
     try { player && player.pauseVideo(); } catch {}
-    exitFull(); game.hidden = true; home.hidden = false;
+    exitFull(); game.hidden = true; home.hidden = false; Snd.startMusic();
   });
   const fsOK = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
   if (!fsOK) $('#bFull').hidden = true;
@@ -731,6 +865,7 @@ function startHost() {
     $('#offV').textContent = fmtOff(cur ? cur.offset || 0 : 0);
   }
   function play(song) {
+    Snd.stopMusic();
     cur = { ...song, offset: store.get('off.' + song.id, 0) };
     for (const p of players.values()) { p.songPts = 0; p.combo = 0; }
     hideResults();
@@ -759,7 +894,7 @@ function startHost() {
     hideResults();
     if (queue.length) { const s = queue.shift(); store.set('queue', queue); play(s); }
     else if (!auto) { toast('La file d’attente est vide'); openDrawer(); }
-    else { broadcast({ t: 'song', title: '' }); openDrawer(); }
+    else { broadcast({ t: 'song', title: '' }); openDrawer(); Snd.startMusic(); }
   }
   function addQueue(song) {
     if (!cur) { play(song); return; }
@@ -773,7 +908,7 @@ function startHost() {
     $('#rTitle').textContent = ps.length > 1 ? ps[0].name + ' remporte ce son' : 'Bien joué ' + ps[0].name;
     $('#rSub').textContent = cur && cur.title ? cur.title : '';
     $('#resList').innerHTML = ps.map((p, i) => `<div class="rrow${i === 0 ? ' first' : ''}" style="animation-delay:${i * 90}ms"><div class="rk">${i + 1}</div>${avatarSVG(p.av)}<div><b>${esc(p.name)}</b><div class="muted small">${fmtPts(p.pts)} pts au total</div></div><div class="sp">+${fmtPts(p.songPts)}<small>ce son</small></div></div>`).join('');
-    $('#results-over').hidden = false; game.classList.remove('idle'); UISound.play('star');
+    $('#results-over').hidden = false; game.classList.remove('idle'); UISound.play('star'); Snd.startMusic();
     let n = 12; const tick = () => { $('#rCount').textContent = queue.length ? `Son suivant dans ${n} s` : ''; if (n-- <= 0) { next(true); return; } resT = setTimeout(tick, 1000); };
     clearTimeout(resT); tick();
   }
@@ -954,14 +1089,15 @@ function startHost() {
           <li>Colle-la ici. Conseil : restreins-la à l'adresse de ton site.</li>
         </ol>Environ 100 recherches gratuites par jour.</div>
       <div class="field"><label>Données de cet appareil</label><div class="seg" style="margin:0"><button class="chip" data-clear="hist">Vider l'historique</button><button class="chip" data-clear="queue">Vider la file</button><button class="chip" data-clear="pts">Points de tous à 0</button></div></div>
-      <div class="field"><label>Sons des boutons</label><div class="seg" style="margin:0"><button class="chip ${store.get('uisnd', true) !== false ? 'on' : ''}" data-snd>${store.get('uisnd', true) !== false ? 'Activés' : 'Coupés'}</button></div></div>
+      <div class="field"><label>Ambiance sonore</label><div class="seg" style="margin:0"><button class="chip ${store.get('uisnd', true) !== false ? 'on' : ''}" data-snd>Sons des boutons</button><button class="chip ${store.get('music', true) !== false ? 'on' : ''}" data-mus>Musique des menus</button></div></div>
       <p class="muted small">Karaokay · concept imaginé et créé par Lenny Vaccaro, 1er décembre 2026. © 2026 Lenny Vaccaro, tous droits réservés.</p>`;
     el.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.hasAttribute('data-save')) { store.set('ytkey', el.querySelector('#kIn').value.trim()); toast('Clé enregistrée'); closeSheet && closeSheet(); openDrawer(); if ($('#sInput').value.trim()) $('#sForm').requestSubmit(); }
       if (b.dataset.clear === 'hist') { hist = []; store.set('hist', hist); renderLists(); toast('Historique vidé'); }
       if (b.dataset.clear === 'queue') { queue = []; store.set('queue', queue); renderLists(); toast('File vidée'); }
-      if (b.hasAttribute('data-snd')) { const v = store.get('uisnd', true) === false; store.set('uisnd', v); b.classList.toggle('on', v); b.textContent = v ? 'Activés' : 'Coupés'; }
+      if (b.hasAttribute('data-snd')) { const v = store.get('uisnd', true) === false; store.set('uisnd', v); b.classList.toggle('on', v); }
+      if (b.hasAttribute('data-mus')) { const v = store.get('music', true) === false; store.set('music', v); b.classList.toggle('on', v); if (v && !cur) Snd.startMusic(); else Snd.stopMusic(true); }
       if (b.dataset.clear === 'pts') { for (const p of players.values()) { p.pts = 0; p.songPts = 0; p.combo = 0; } sendRanks(); toast('Tous les points sont à 0'); }
     });
     openSheet('Réglages', el);
