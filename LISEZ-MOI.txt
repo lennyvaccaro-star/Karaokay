@@ -1,4 +1,5 @@
 KARAOKAY — karaoké jukebox
+Concept imaginé et créé par Lenny Vaccaro, 1er décembre 2026. © 2026 Lenny Vaccaro, tous droits réservés.
 =============================
 
 METTRE EN LIGNE (gratuit, 1 minute, une seule fois — à faire depuis un ordinateur)
@@ -22,6 +23,14 @@ LES TÉLÉPHONES-MICROS
 2. Les autres scannent le QR code → « Allumer le micro ».
 3. Chacun règle ses effets : Naturel, Studio, Autotune, Grande salle, Écho
    + réverb, delay, autotune avec tonalité et gamme.
+
+JOUER (POINTS FAÇON JUST DANCE)
+- Accueil → « Jouer » : le jeu prend tout l'écran. Bouton plein écran (ou touche F) pour le vrai plein écran.
+- Le salon s'ouvre : explications à gauche, QR code à droite. Chaque téléphone choisit un pseudo et un avatar.
+- Pendant la chanson, chaque mot chanté au micro au bon moment compte. À la fin de chaque ligne :
+  PARFAIT (+100), SUPER (+70), BIEN (+40), OKAY (+15), avec un bonus combo si on enchaîne.
+- Les points s'affichent en haut de l'écran et sur chaque téléphone. Podium à la fin de chaque son.
+- Rien n'est enregistré : tout repart à zéro quand on ferme le jeu. Pas de compte à créer.
 
 TEMPO & TONALITÉ
 - Tonalité : l'appli écoute les notes chantées au micro et trouve la tonalité du son

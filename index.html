@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Karaokay · karaoké</title>
-<meta name="description" content="Jukebox karaoké : tous les sons de YouTube, paroles en direct avec la boule, et vos téléphones deviennent des micros.">
-<meta name="theme-color" content="#0b0a10">
+<meta name="description" content="Karaokay : le karaoké où les téléphones deviennent des micros. Paroles en direct, points, avatars. Concept de Lenny Vaccaro.">
+<meta name="author" content="Lenny Vaccaro">
+<meta name="theme-color" content="#0d0c10">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -14,290 +15,388 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Karaokay">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE: soirée karaoké, chaude et nocturne — on chante faux et c’est okay.
-   IDEA: un vieux jukebox dont les ondes passent par le wifi ; la boule rebondit de mot en mot.
-   PICTURE: l'écran vidéo avec les paroles et la boule, le reste est le juke-box autour.
-   COLOUR and TYPE: noir de nuit, rouge, orange chaud, bleu nuit ; Unbounded pour la marque, Manrope pour tout le reste.
-   LAYOUT: scène en grand à gauche, recherche + file d'attente à droite ; tout empilé sur téléphone. */
-:root{color-scheme:dark;--bg:#0b0a10;--panel:#14121b;--panel2:#1b1824;--line:#2b2735;--ink:#f6efe6;--mute:#a59dac;--red:#e8333a;--org:#ff8a3d;--blue:#16224a;--r:16px;
+/* VOICE: sobre, chaleureux, joueur — une soirée entre amis, pas une boîte de nuit.
+   IDEA: la boule du karaoké qui rebondit ; sa trajectoire en pointillés est le logo.
+   PICTURE: la vidéo plein écran avec les paroles ; les joueurs et leurs points flottent par-dessus.
+   COLOUR and TYPE: noir doux, lueurs corail et violet fondues ; une seule couleur vive, le corail. Outfit partout.
+   LAYOUT: accueil centré (logo, Jouer) ; jeu plein écran avec barres en verre qui s'effacent. */
+:root{color-scheme:dark;--bg:#0d0c10;--ink:#f3efe8;--mute:#9b95a3;--dim:#6d6873;--line:rgba(255,255,255,.09);--glass:rgba(24,22,30,.58);--solid:#16141b;
+  --acc:#ff7a5c;--acc2:#ffb067;--vio:#6a4dff;--r:20px;
   --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
-button,input,select{font:inherit;color:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 [hidden]{display:none!important}
-svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);font-weight:700;font-size:15px;white-space:nowrap}
-.btn:hover{border-color:#4a4356}
-.btn:focus-visible,input:focus-visible,select:focus-visible,.chip:focus-visible{outline:2px solid var(--org);outline-offset:2px}
-.btn.hot{background:linear-gradient(135deg,var(--org),var(--red));border-color:transparent;color:#1a0b06}
-.btn.ghost{background:transparent}
-.btn.ico{width:44px;padding:0}
-.badge{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--red);color:#fff;font-size:12px;line-height:20px;text-align:center}
-input[type=text],input[type=search],input[type=password],select,textarea{width:100%;min-height:46px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:#0f0d15;font-size:16px}
-textarea{min-height:140px;font:14px/1.45 ui-monospace,Menlo,monospace;color:var(--ink)}
-input[type=range]{width:100%;accent-color:var(--org);height:30px}
-.muted{color:var(--mute)}
-.small{font-size:13px}
+a{color:var(--ink)}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 
-/* ---------- Intro ---------- */
-#intro{position:fixed;inset:0;z-index:100;background:radial-gradient(70% 60% at 50% 45%,#3a0a14 0%,#14060c 55%,#0b0a10 100%);transition:opacity .6s,visibility .6s;overflow:hidden}
-#intro.out{opacity:0;visibility:hidden}
-#inCv{position:absolute;inset:0;width:100%;height:100%}
-.lock{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);pointer-events:none}
-.lw{font:800 80px/1 Unbounded,system-ui,sans-serif;letter-spacing:.01em;white-space:nowrap;
-  background:linear-gradient(90deg,#ff2d3a 0%,#ff7a3d 50%,#fff3ea 50%,#fff3ea 100%);background-size:200% 100%;background-position:100% 0;
-  -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:.028em rgba(30,3,8,.8);
-  filter:drop-shadow(0 .05em 0 #4a0710) drop-shadow(0 .14em .3em rgba(0,0,0,.75));
-  opacity:0;transform:scale(2.4) rotate(-6deg);}
-#intro.name .lw{animation:nameIn .65s cubic-bezier(.2,1.3,.35,1) forwards,sweep 1.1s .55s cubic-bezier(.5,0,.3,1) forwards}
-@keyframes nameIn{0%{opacity:0;transform:scale(2.4) rotate(-6deg);filter:blur(14px) drop-shadow(0 .05em 0 #4a0710)}100%{opacity:1;transform:scale(1) rotate(-6deg)}}
-@keyframes sweep{to{background-position:0 0}}
-.in-tag{position:absolute;left:0;right:0;text-align:center;font-weight:800;color:#f3d9d4;opacity:0;transition:opacity .5s;letter-spacing:.01em;font-size:clamp(14px,3.6vw,18px)}
-#intro.tag .in-tag{opacity:1}
-.skip{position:absolute;left:0;right:0;text-align:center;bottom:calc(20px + var(--sb));color:var(--mute);font-size:13px}
+/* lueurs fondues */
+.glow{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.glow i{position:absolute;width:70vmax;height:70vmax;border-radius:50%;filter:blur(90px);opacity:.32;animation:drift 38s ease-in-out infinite alternate}
+.glow i:nth-child(1){background:radial-gradient(closest-side,#ff6a4d,transparent);left:-20vmax;top:-25vmax}
+.glow i:nth-child(2){background:radial-gradient(closest-side,var(--vio),transparent);right:-28vmax;top:10vmax;animation-duration:46s;opacity:.26}
+.glow i:nth-child(3){background:radial-gradient(closest-side,#ffb067,transparent);left:10vmax;bottom:-40vmax;animation-duration:52s;opacity:.16}
+@keyframes drift{to{transform:translate(6vmax,5vmax) scale(1.08)}}
+@media (prefers-reduced-motion:reduce){.glow i{animation:none}}
 
-/* ---------- Host layout ---------- */
-.top{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--st)) max(16px,var(--sr)) 10px max(16px,var(--sl));position:sticky;top:0;z-index:20;background:rgba(11,10,16,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid #1d1a25}
-.brand{display:flex;align-items:center;gap:10px;margin-right:auto;font:800 19px/1 Unbounded,system-ui,sans-serif;letter-spacing:.01em}
-.brand img{width:34px;height:34px;border-radius:9px}
-.brand small{display:block;font:600 11px/1.3 Manrope,sans-serif;color:var(--mute);letter-spacing:0}
-.grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;padding:18px max(16px,var(--sr)) calc(28px + var(--sb)) max(16px,var(--sl));max-width:1500px;margin:0 auto}
-@media(max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}
-
-/* Stage */
-.stage{position:relative;aspect-ratio:16/9;background:#000;border-radius:var(--r);overflow:hidden;container-type:inline-size;box-shadow:0 30px 80px -30px rgba(232,51,58,.45),0 0 0 1px #221e2b}
-.stage #yt,.stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-.stage.full,.stage:fullscreen{position:fixed;inset:0;z-index:60;aspect-ratio:auto;width:100%;height:100%;border-radius:0}
-.stage:-webkit-full-screen{width:100%;height:100%;border-radius:0}
-.lyr{position:absolute;left:0;right:0;bottom:0;padding:9cqw 5cqw 5.5cqw;pointer-events:none;text-align:center;background:linear-gradient(to top,rgba(5,4,10,.82),rgba(5,4,10,.55) 55%,transparent)}
-.lyr.hide{display:none}
-.stage.full .lyr,.stage:fullscreen .lyr{padding-bottom:calc(5cqw + var(--sb))}
-.lcur{position:relative;display:inline-block;font:800 clamp(17px,var(--fs,4.4cqw),72px)/1.25 Manrope,system-ui,sans-serif;filter:drop-shadow(0 2px 3px rgba(0,0,0,.9));max-width:100%;padding-top:.75em}
-.lcur .w{display:inline-block;margin:0 .12em;--p:0;background:linear-gradient(90deg,var(--org),#ff5a3c calc(var(--p)*100%),#fff calc(var(--p)*100%));-webkit-background-clip:text;background-clip:text;color:transparent}
-.lnext{margin-top:.5em;font:700 clamp(13px,calc(var(--fs,4.4cqw)*.62),46px)/1.3 Manrope,sans-serif;color:rgba(255,255,255,.62);filter:drop-shadow(0 1px 2px #000);min-height:1.3em}
-.ball{position:absolute;left:0;top:0;width:.36em;height:.36em;margin-left:-.18em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe7cf,var(--org) 45%,var(--red));box-shadow:0 0 .35em rgba(255,138,61,.9);will-change:transform;opacity:0;transition:opacity .2s}
-.ball.on{opacity:1}
-.dots{display:flex;justify-content:center;gap:.4em;font-size:clamp(14px,3cqw,40px);height:.6em;margin-bottom:.4em}
-.dots i{width:.55em;height:.55em;border-radius:50%;background:var(--org);opacity:.2;transition:opacity .2s}
-.dots i.on{opacity:1}
-.lyr-msg{font:700 clamp(13px,2.4cqw,26px)/1.3 Manrope,sans-serif;color:rgba(255,255,255,.75)}
-.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:6cqw;background:radial-gradient(70% 70% at 50% 40%,#2a1015,#0b0a10 75%)}
-.empty img{width:clamp(64px,16cqw,150px)}
-.empty h2{font:800 clamp(18px,4cqw,40px)/1.1 Unbounded,sans-serif;margin:2cqw 0 1cqw;text-wrap:balance}
-.empty p{margin:0 auto;max-width:40ch;color:var(--mute);font-size:clamp(13px,2cqw,17px)}
-.xfull{position:absolute;top:calc(12px + var(--st));right:calc(12px + var(--sr));z-index:3;display:none}
-.stage.full .xfull,.stage:fullscreen .xfull{display:inline-flex}
-
-.now{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:14px}
-.now .meta{flex:1 1 240px}
-.now h1{margin:0;font:800 clamp(18px,2.2vw,26px)/1.15 Unbounded,sans-serif;text-wrap:balance}
-.now .src{font-size:13px;color:var(--mute)}
-.now .src b{color:var(--org);font-weight:700}
-.ctl{display:flex;flex-wrap:wrap;gap:8px}
-.off{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;background:var(--panel2)}
-.off button{width:40px;min-height:44px;border:0;background:none;font-weight:800;font-size:18px}
-.off span{min-width:62px;text-align:center;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
-
-/* Side */
-.side{display:flex;flex-direction:column;gap:16px}
-.card{background:var(--panel);border:1px solid #221e2b;border-radius:var(--r);padding:16px}
-.card h3{margin:0 0 12px;font:800 15px/1.2 Unbounded,sans-serif;display:flex;align-items:center;gap:8px}
-.card h3 .muted{font:600 13px Manrope,sans-serif;margin-left:auto}
-.sform{display:flex;gap:8px}
-.seg{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
-.chip{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:13px;font-weight:700;color:var(--mute)}
+/* boutons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font-weight:600;font-size:15px;white-space:nowrap;transition:background .2s,border-color .2s,transform .15s}
+.btn:hover{border-color:rgba(255,255,255,.2)}
+.btn:active{transform:scale(.97)}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:transparent}
+.btn.acc{background:linear-gradient(135deg,var(--acc2),var(--acc));color:#1a0b07;border-color:transparent}
+.ib{width:44px;height:44px;padding:0;border-radius:50%;display:inline-grid;place-items:center;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);transition:background .2s}
+.ib:hover{background:rgba(40,37,48,.75)}
+.ib.on{background:var(--ink);color:var(--bg)}
+.chip{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:14px;font-weight:600;color:var(--mute)}
 .chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.res{display:grid;gap:8px;margin-top:12px;max-height:min(62vh,640px);overflow:auto;overscroll-behavior:contain}
-.res:empty{display:none}
-.it{display:grid;grid-template-columns:104px minmax(0,1fr);gap:10px;align-items:center;padding:6px;border-radius:12px}
-.it:hover{background:var(--panel2)}
-.it .th{position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#222}
+input[type=text],input[type=search],input[type=password],select,textarea{width:100%;min-height:48px;padding:10px 16px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-size:16px}
+textarea{min-height:140px;font:14px/1.45 ui-monospace,Menlo,monospace}
+input[type=range]{width:100%;accent-color:var(--acc);height:30px}
+.muted{color:var(--mute)}.small{font-size:13px}
+
+/* mot-symbole : la boule remplace le o */
+.wm{font-weight:600;letter-spacing:-.035em;white-space:nowrap;line-height:1}
+.wm .o{display:inline-block;width:.5em;height:.5em;margin:0 .035em;border-radius:50%;vertical-align:-.005em;background:radial-gradient(circle at 34% 30%,#ffd6bd,var(--acc) 45%,#e8453c);box-shadow:0 0 .35em rgba(255,106,77,.55)}
+
+/* ---------- Accueil ---------- */
+#home{position:relative;z-index:1;min-height:100svh;display:grid;grid-template-rows:1fr auto;padding:calc(20px + var(--st)) max(20px,var(--sr)) calc(16px + var(--sb)) max(20px,var(--sl))}
+.hero{display:grid;place-content:center;justify-items:center;text-align:center;gap:24px}
+.mark{position:relative;font-size:clamp(58px,11vw,128px);padding-top:.6em;margin:0}
+.mark .l{display:inline-block;opacity:.12;transition:opacity .25s,transform .25s}
+.mark .l.on{opacity:1}
+.mark .slot{display:inline-block;width:.5em;margin:0 .035em}
+.mark .b{position:absolute;left:0;top:0;width:.5em;height:.5em;border-radius:50%;background:radial-gradient(circle at 34% 30%,#ffd6bd,var(--acc) 45%,#e8453c);box-shadow:0 0 .4em rgba(255,106,77,.6);will-change:transform}
+.mark .d{position:absolute;left:0;top:0;width:.085em;height:.085em;margin:-.0425em;border-radius:50%;background:var(--acc);opacity:0;transition:opacity .6s}
+.mark.done .d{opacity:var(--o)}
+.mark.done .b{animation:land .5s ease-out}
+@keyframes land{40%{box-shadow:0 0 1.2em rgba(255,106,77,.9)}}
+.sub{margin:0;max-width:44ch;font-size:clamp(17px,2.4vw,20px);color:var(--mute);text-wrap:balance;opacity:0;transform:translateY(8px);transition:opacity .6s,transform .6s}
+.play{min-height:64px;padding:0 46px;font-size:20px;font-weight:700;opacity:0;transform:translateY(8px);transition:opacity .6s .1s,transform .6s .1s,box-shadow .3s}
+.play:hover{box-shadow:0 0 0 8px rgba(243,239,232,.08),0 10px 50px rgba(255,122,92,.3)}
+.alt{font-size:14px;color:var(--mute);background:none;border:0;text-decoration:underline;text-underline-offset:3px;opacity:0;transition:opacity .6s .2s;min-height:44px}
+#home.ready .sub,#home.ready .play,#home.ready .alt{opacity:1;transform:none}
+.foot{text-align:center;font-size:13px;color:var(--dim);line-height:1.6;padding-top:24px}
+.foot b{color:var(--mute);font-weight:600}
+
+/* ---------- Jeu ---------- */
+#game{position:fixed;inset:0;z-index:10;background:#050507;overflow:hidden}
+.vbox{position:absolute;left:50%;top:50%;width:min(100vw,177.78vh);height:min(56.25vw,100vh);transform:translate(-50%,-50%);container-type:inline-size}
+.vbox #yt,.vbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.shade{position:absolute;left:0;right:0;pointer-events:none;z-index:2}
+.shade.t{top:0;height:150px;background:linear-gradient(rgba(5,5,7,.7),transparent)}
+.lyr{position:absolute;left:0;right:0;bottom:0;padding:8cqw 5cqw 6.5cqw;pointer-events:none;text-align:center;background:linear-gradient(to top,rgba(5,5,7,.85),rgba(5,5,7,.5) 55%,transparent);z-index:1}
+.lyr.hide{display:none}
+.lcur{position:relative;display:inline-block;font:700 clamp(18px,var(--fs,4.4cqw),76px)/1.25 Outfit,system-ui,sans-serif;letter-spacing:-.01em;filter:drop-shadow(0 2px 4px rgba(0,0,0,.85));max-width:100%;padding-top:.75em}
+.lcur .w{display:inline-block;margin:0 .12em;--p:0;background:linear-gradient(90deg,var(--acc2),var(--acc) calc(var(--p)*100%),#fff calc(var(--p)*100%));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lnext{margin-top:.5em;font:500 clamp(13px,calc(var(--fs,4.4cqw)*.6),46px)/1.3 Outfit,sans-serif;color:rgba(255,255,255,.55);min-height:1.3em}
+.ball{position:absolute;left:0;top:0;width:.36em;height:.36em;margin-left:-.18em;border-radius:50%;background:radial-gradient(circle at 34% 30%,#ffd6bd,var(--acc) 45%,#e8453c);box-shadow:0 0 .4em rgba(255,106,77,.8);will-change:transform;opacity:0;transition:opacity .2s}
+.ball.on{opacity:1}
+.dots{display:flex;justify-content:center;gap:.45em;font-size:clamp(12px,2.4cqw,32px);height:.6em;margin-bottom:.5em}
+.dots i{width:.5em;height:.5em;border-radius:50%;background:var(--acc);opacity:.18;transition:opacity .2s}
+.dots i.on{opacity:1}
+.lyr-msg{font:500 clamp(13px,2.2cqw,24px)/1.3 Outfit,sans-serif;color:rgba(255,255,255,.7)}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;z-index:3}
+.empty h2{margin:0 0 10px;font-size:clamp(26px,4vw,44px);font-weight:600;letter-spacing:-.02em;text-wrap:balance}
+.empty p{margin:0 auto 22px;color:var(--mute);max-width:42ch}
+
+.hud{position:absolute;left:0;right:0;z-index:5;display:flex;gap:10px;padding-left:max(16px,var(--sl));padding-right:max(16px,var(--sr));pointer-events:none}
+.hud>*{pointer-events:auto}
+.hud.top{top:0;padding-top:calc(14px + var(--st));align-items:flex-start}
+.hud.bot{bottom:0;padding-bottom:calc(14px + var(--sb));align-items:flex-end;flex-wrap:wrap;background:linear-gradient(transparent,rgba(5,5,7,.65));padding-top:40px}
+.hud .wm{font-size:22px;padding:11px 4px;flex:none;background:none;border:0;color:var(--ink)}
+.acts{display:flex;gap:8px;margin-left:auto;flex:none}
+.fade{transition:opacity .4s}
+#game.idle .fade{opacity:0;pointer-events:none}
+#game.idle{cursor:none}
+.now{flex:1 1 260px;padding-bottom:4px}
+.now b{display:block;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now span{font-size:13px;color:var(--mute)}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.off{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.off button{width:40px;min-height:44px;border:0;background:none;font-weight:700;font-size:18px}
+.off span{min-width:58px;text-align:center;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+
+/* tableau des scores */
+.board{display:flex;flex-wrap:wrap;gap:8px;flex:1;min-height:44px}
+.pl{position:relative;display:flex;align-items:center;gap:8px;height:44px;padding:0 14px 0 4px;border-radius:999px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);transition:opacity .3s,box-shadow .4s;animation:in .4s cubic-bezier(.2,1.3,.4,1)}
+@keyframes in{from{transform:scale(.6);opacity:0}}
+.pl .av{width:36px;height:36px}
+.pl .nm{font-size:13px;font-weight:500;color:var(--mute);max-width:9ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl .pt{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.pl.lead{box-shadow:0 0 0 1px rgba(255,176,103,.55),0 0 24px rgba(255,122,92,.35)}
+.pl.lead .pt{color:var(--acc2)}
+.pl.off{opacity:.4}
+.pl .vu{position:absolute;left:4px;bottom:-3px;width:36px;height:3px;border-radius:2px;background:var(--acc);transform-origin:left;transform:scaleX(0);transition:transform .08s linear}
+.pop{position:absolute;left:50%;top:calc(100% + 8px);transform:translateX(-50%);padding:4px 12px;border-radius:999px;font-size:13px;font-weight:800;letter-spacing:.04em;white-space:nowrap;pointer-events:none;animation:pop 1.6s cubic-bezier(.2,1.2,.3,1) forwards;z-index:2}
+.pop.r4{background:linear-gradient(135deg,var(--acc2),var(--acc));color:#1a0b07}
+.pop.r3{background:var(--ink);color:var(--bg)}
+.pop.r2{background:rgba(243,239,232,.2);color:var(--ink);backdrop-filter:blur(10px)}
+.pop.r1{background:rgba(243,239,232,.1);color:var(--mute);backdrop-filter:blur(10px)}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-6px) scale(.6)}15%{opacity:1;transform:translate(-50%,0) scale(1.08)}25%{transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,6px)}}
+.board .hint{display:flex;align-items:center;height:44px;padding:0 16px;border-radius:999px;border:1px dashed rgba(255,255,255,.18);color:var(--mute);font-size:14px;background:none}
+
+/* panneaux en verre (salon, résultats) */
+.over{position:absolute;inset:0;z-index:8;display:grid;place-items:center;padding:calc(24px + var(--st)) max(18px,var(--sr)) calc(24px + var(--sb)) max(18px,var(--sl));background:rgba(9,8,12,.72);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);overflow:auto;animation:fin .35s ease}
+@keyframes fin{from{opacity:0}}
+.panel{width:min(1000px,100%);position:relative}
+.panel h2{margin:0 0 6px;font-size:clamp(28px,4vw,44px);font-weight:600;letter-spacing:-.025em;line-height:1.1;text-wrap:balance}
+.lobby{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(20px,4vw,48px);align-items:center}
+@media(max-width:760px){.lobby{grid-template-columns:minmax(0,1fr)}}
+.steps{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:16px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:36px minmax(0,1fr);gap:14px;align-items:start;color:var(--mute)}
+.steps li::before{counter-increment:s;content:counter(s);width:36px;height:36px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);font-weight:700;color:var(--ink);background:rgba(255,255,255,.04)}
+.steps b{color:var(--ink);font-weight:600;display:block}
+.qrc{justify-self:center;width:min(340px,100%);padding:22px;border-radius:28px;background:rgba(255,255,255,.04);border:1px solid var(--line);text-align:center;box-shadow:0 30px 80px -30px rgba(255,106,77,.35)}
+#qr{width:100%;aspect-ratio:1;padding:16px;background:#fff;border-radius:18px;display:grid;place-items:center}
+#qr img,#qr canvas{width:100%!important;height:auto!important;image-rendering:pixelated}
+.code{margin-top:14px;font-size:clamp(28px,5vw,38px);font-weight:700;letter-spacing:.18em}
+.status{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--mute)}
+.status i{width:8px;height:8px;border-radius:50%;background:#665e70}
+.status.ok i{background:#4ade80;box-shadow:0 0 10px #4ade80}.status.err i{background:#f87171}
+.joined{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px;min-height:52px;align-items:center}
+.joined .pl{cursor:pointer}
+.pact{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px;align-items:center}
+.res{display:grid;gap:10px;margin:22px 0}
+.rrow{display:grid;grid-template-columns:44px 52px minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px 18px 10px 12px;border-radius:18px;background:rgba(255,255,255,.04);border:1px solid var(--line);animation:in .45s cubic-bezier(.2,1.2,.4,1) both}
+.rrow.first{background:linear-gradient(135deg,rgba(255,176,103,.16),rgba(255,122,92,.1));border-color:rgba(255,176,103,.4)}
+.rrow .rk{font-size:22px;font-weight:700;color:var(--mute);text-align:center}
+.rrow.first .rk{color:var(--acc2)}
+.rrow .av{width:52px;height:52px}
+.rrow .sp{text-align:right;font-weight:700;font-size:22px;font-variant-numeric:tabular-nums}
+.rrow .sp small{display:block;font-size:12px;font-weight:500;color:var(--mute)}
+
+/* tiroir de recherche */
+.drawer{position:absolute;top:0;right:0;bottom:0;z-index:9;width:min(440px,100%);display:flex;flex-direction:column;background:rgba(16,15,20,.9);backdrop-filter:blur(26px);-webkit-backdrop-filter:blur(26px);border-left:1px solid var(--line);transform:translateX(105%);transition:transform .38s cubic-bezier(.2,.9,.25,1);padding:calc(16px + var(--st)) max(18px,var(--sr)) 0 18px}
+.drawer.open{transform:none}
+.dh{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.dh h3{margin:0 auto 0 0;font-size:20px;font-weight:600}
+.sform{display:flex;gap:8px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.dscroll{flex:1;overflow:auto;overscroll-behavior:contain;margin:14px -18px 0;padding:0 18px calc(20px + var(--sb))}
+.dscroll h4{margin:22px 0 8px;font-size:13px;font-weight:600;color:var(--mute);letter-spacing:.02em}
+.it{display:grid;grid-template-columns:112px minmax(0,1fr);gap:12px;align-items:center;padding:8px;margin:0 -8px;border-radius:14px}
+.it:hover{background:rgba(255,255,255,.04)}
+.it .th{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#222}
 .it .th img{width:100%;height:100%;object-fit:cover;display:block}
-.it .th span{position:absolute;right:4px;bottom:4px;padding:1px 5px;border-radius:4px;background:rgba(0,0,0,.8);font-size:11px;font-weight:700}
-.it .tt{font-weight:700;font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.it .th span{position:absolute;right:5px;bottom:5px;padding:1px 6px;border-radius:5px;background:rgba(0,0,0,.75);font-size:11px;font-weight:600}
+.it .tt{font-weight:600;font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .it .au{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .it .ac{display:flex;gap:6px;margin-top:6px}
-.it .ac button{min-height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);font-size:13px;font-weight:800}
-.it .ac button.go{background:var(--org);border-color:var(--org);color:#1a0b06}
-.note{padding:12px;border-radius:12px;background:#1a1520;border:1px dashed #3a3346;font-size:14px;color:var(--mute)}
+.it .ac button{min-height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);font-size:13px;font-weight:600}
+.it .ac button.go{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.note{padding:14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px dashed rgba(255,255,255,.14);font-size:14px;color:var(--mute)}
 .note b{color:var(--ink)}
-.q{list-style:none;margin:0;padding:0;display:grid;gap:4px}
-.q li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 6px;border-radius:10px}
-.q li:hover{background:var(--panel2)}
-.q .n{font:800 13px Unbounded,sans-serif;color:var(--org);text-align:center}
-.q .t{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.q li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 6px;border-radius:12px;cursor:pointer}
+.q li:hover{background:rgba(255,255,255,.04)}
+.q .n{font-weight:700;font-size:13px;color:var(--acc);text-align:center}
+.q .t{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .q .a{font-size:12px;color:var(--mute)}
 .q button{width:36px;height:36px;border-radius:50%;border:0;background:none;color:var(--mute)}
-.q button:hover{color:var(--ink);background:#2a2634}
-.q:empty::after{content:attr(data-empty);display:block;color:var(--mute);font-size:14px;padding:4px}
+.q button:hover{color:var(--ink);background:rgba(255,255,255,.08)}
+.q:empty::after{content:attr(data-empty);display:block;color:var(--dim);font-size:14px;padding:4px 6px}
+.dfoot{font-size:12px;color:var(--dim);margin-top:28px;line-height:1.5}
 
-/* Sheet */
-.sheet{position:fixed;inset:0;z-index:80;display:grid;place-items:end center;background:rgba(5,4,8,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
-.sheet>.box{width:min(640px,100%);max-height:92vh;overflow:auto;background:var(--panel);border:1px solid #2a2634;border-bottom:0;border-radius:22px 22px 0 0;padding:20px max(20px,var(--sr)) calc(24px + var(--sb)) max(20px,var(--sl));animation:up .28s cubic-bezier(.2,.9,.3,1)}
-@media(min-width:700px){.sheet{place-items:center}.sheet>.box{border-radius:22px;border-bottom:1px solid #2a2634}}
-@keyframes up{from{transform:translateY(40px);opacity:0}}
-.sh-h{display:flex;align-items:center;gap:10px;margin-bottom:14px}
-.sh-h h2{margin:0 auto 0 0;font:800 20px/1.2 Unbounded,sans-serif}
-.room{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;padding:16px;border-radius:16px;background:linear-gradient(135deg,#221018,#16182c)}
-@media(max-width:520px){.room{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}}
-#qr{width:168px;height:168px;padding:10px;background:#fff;border-radius:14px;display:grid;place-items:center}
-#qr img,#qr canvas{width:148px!important;height:148px!important}
-.code{font:800 clamp(30px,7vw,42px)/1 Unbounded,sans-serif;letter-spacing:.12em;color:var(--org)}
-.link{font-size:12px;color:var(--mute);word-break:break-all;margin:8px 0}
-.status{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--mute)}
-.status i{width:8px;height:8px;border-radius:50%;background:#665e70}
-.status.ok i{background:#3ddc84;box-shadow:0 0 8px #3ddc84}.status.err i{background:var(--red)}
-.mics{display:grid;gap:10px;margin-top:16px}
-.mc{padding:12px;border-radius:14px;background:var(--panel2);border:1px solid #2a2634}
-.mc-h{display:flex;align-items:center;gap:10px}
-.mc-h b{margin-right:auto;font-size:15px}
-.meter{height:6px;border-radius:3px;background:#2a2634;overflow:hidden;margin:10px 0}
-.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3ddc84,var(--org) 70%,var(--red));transition:width .06s linear}
-.rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}
-@media(max-width:520px){.rows{grid-template-columns:minmax(0,1fr)}}
-.rows label{font-size:12px;font-weight:700;color:var(--mute);display:block}
-.presets{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+/* feuilles modales */
+.sheet{position:fixed;inset:0;z-index:80;display:grid;place-items:end center;background:rgba(5,5,8,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.sheet>.box{width:min(620px,100%);max-height:92vh;overflow:auto;background:rgba(22,20,27,.96);border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;padding:22px max(22px,var(--sr)) calc(24px + var(--sb)) max(22px,var(--sl));animation:up .3s cubic-bezier(.2,.9,.3,1)}
+@media(min-width:700px){.sheet{place-items:center}.sheet>.box{border-radius:24px;border-bottom:1px solid var(--line)}}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+.sh-h{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.sh-h h2{margin:0 auto 0 0;font-size:21px;font-weight:600}
 .field{display:grid;gap:6px;margin:14px 0}
-.field label{font-weight:700;font-size:14px}
-ol.steps{margin:6px 0 0;padding-left:20px;color:var(--mute);font-size:14px}
-ol.steps li{margin:3px 0}
-a{color:var(--org)}
+.field label{font-weight:600;font-size:14px}
+.rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px}
+@media(max-width:520px){.rows{grid-template-columns:minmax(0,1fr)}}
+.rows label{font-size:12px;font-weight:600;color:var(--mute);display:block}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+ol.how{margin:6px 0 0;padding-left:20px;color:var(--mute);font-size:14px}
+ol.how li{margin:3px 0}
 .lyrlist{display:grid;gap:6px;max-height:40vh;overflow:auto;margin-top:10px}
-.lyrlist button{text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2)}
-.lyrlist button.on{border-color:var(--org)}
+.lyrlist button{text-align:left;padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
+.lyrlist button.on{border-color:var(--acc)}
 .lyrlist small{display:block;color:var(--mute);font-size:12px}
-.toast{position:fixed;left:50%;bottom:calc(24px + var(--sb));transform:translateX(-50%);z-index:120;padding:12px 18px;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:800;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);animation:up .25s}
-
-/* ---------- Phone mic mode ---------- */
-.mm{min-height:100%;display:flex;flex-direction:column;padding:calc(14px + var(--st)) max(18px,var(--sr)) calc(18px + var(--sb)) max(18px,var(--sl));background:radial-gradient(90% 60% at 50% 30%,#241018,var(--bg) 70%)}
-.mm-top{display:flex;align-items:center;gap:10px}
-.mm-top .brand{font-size:16px}
-.mm-start{flex:1;display:grid;align-content:center;gap:16px;max-width:440px;width:100%;margin:0 auto}
-.mm-start h1{font:800 clamp(26px,8vw,36px)/1.1 Unbounded,sans-serif;margin:0;text-wrap:balance}
-.mm-live{flex:1;display:flex;flex-direction:column;gap:16px;max-width:520px;width:100%;margin:0 auto;padding-top:10px}
-.bigmic{position:relative;width:min(56vw,230px);aspect-ratio:1;margin:8px auto 0;border-radius:50%;border:0;background:radial-gradient(circle at 38% 32%,#ffd9b8,var(--org) 40%,var(--red) 80%);box-shadow:0 0 0 calc(var(--lv,0)*26px + 6px) rgba(255,138,61,.22),0 0 0 calc(var(--lv,0)*52px + 12px) rgba(232,51,58,.12),0 20px 60px rgba(232,51,58,.4);transition:box-shadow .08s linear;display:grid;place-items:center;color:#1a0b06}
-.bigmic svg{width:34%;height:34%;stroke-width:2.2}
-.bigmic.off{background:radial-gradient(circle at 38% 32%,#5a5262,#2b2634 70%);color:var(--mute);box-shadow:none}
-.bigmic small{position:absolute;bottom:18%;font:800 12px Manrope,sans-serif;letter-spacing:.02em}
-.mm-lyr{text-align:center;min-height:96px}
-.mm-lyr .c{font:800 clamp(20px,6vw,28px)/1.25 Manrope,sans-serif}
-.tapr{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.tapr .btn{flex:none}
-.tempo-big{font:800 clamp(34px,9vw,52px)/1 Unbounded,sans-serif;color:var(--org);font-variant-numeric:tabular-nums}
-.tapbtn{width:100%;min-height:84px;border-radius:20px;font:800 22px Unbounded,sans-serif;letter-spacing:.04em}
-.tapbtn:active{transform:scale(.98);filter:brightness(1.15)}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 @media(max-width:520px){.two{grid-template-columns:minmax(0,1fr)}}
-.mm-lyr .n{margin-top:6px;color:var(--mute);font-weight:700}
+.box2{padding:18px;border-radius:18px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.box2 h3{margin:0 0 8px;font-size:15px;font-weight:600}
+.big{font-size:clamp(34px,9vw,52px);font-weight:700;letter-spacing:-.02em;color:var(--acc2);font-variant-numeric:tabular-nums;line-height:1}
+.tapbtn{width:100%;min-height:80px;border-radius:20px;font-size:22px;font-weight:800;letter-spacing:.06em;margin-top:12px}
+.toast{position:fixed;left:50%;bottom:calc(26px + var(--sb));transform:translateX(-50%);z-index:120;padding:12px 20px;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:600;font-size:14px;box-shadow:0 10px 40px rgba(0,0,0,.5);animation:up .25s;max-width:90vw;text-align:center}
+
+/* ---------- Téléphone-micro ---------- */
+#micApp{position:relative;z-index:1;min-height:100svh;display:flex;flex-direction:column;padding:calc(14px + var(--st)) max(20px,var(--sr)) calc(18px + var(--sb)) max(20px,var(--sl))}
+.mtop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mtop .wm{font-size:22px}
+.mstart{flex:1;display:grid;align-content:center;gap:18px;max-width:460px;width:100%;margin:0 auto;padding:20px 0}
+.mstart h1{font-size:clamp(28px,8vw,38px);font-weight:600;letter-spacing:-.025em;line-height:1.08;margin:0;text-wrap:balance}
+.avs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.avs button{padding:3px;border-radius:50%;border:2px solid transparent;background:none;aspect-ratio:1;transition:transform .15s,border-color .15s}
+.avs button svg{width:100%;height:100%;display:block}
+.avs button.on{border-color:var(--ink);transform:scale(1.08)}
+.mlive{flex:1;display:flex;flex-direction:column;align-items:center;gap:18px;max-width:520px;width:100%;margin:0 auto;padding-top:44px;text-align:center}
+.me{position:relative;width:min(52vw,220px);aspect-ratio:1;border-radius:50%;border:0;padding:0;background:none;box-shadow:0 0 0 calc(var(--lv,0)*22px + 6px) rgba(255,122,92,.18),0 0 0 calc(var(--lv,0)*44px + 12px) rgba(255,122,92,.08);transition:box-shadow .08s linear,filter .3s}
+.me svg{width:100%;height:100%;display:block}
+.me.muted{filter:grayscale(1) brightness(.5)}
+.me small{position:absolute;left:50%;bottom:-12px;transform:translateX(-50%);padding:4px 12px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:12px;font-weight:700;white-space:nowrap}
+.me.muted small{background:#f87171;color:#1a0505}
+.mpts{font-size:clamp(46px,14vw,64px);font-weight:700;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.mpts small{display:block;font-size:13px;font-weight:500;color:var(--mute);letter-spacing:0;margin-top:6px}
+.mrate{height:34px;position:relative;width:100%}
+.mrate .pop{top:0}
+.mlyr .c{font-size:clamp(20px,6vw,28px);font-weight:600;line-height:1.25}
+.mlyr .n{margin-top:6px;color:var(--mute)}
+details.fx{width:100%;text-align:left;border-radius:20px;border:1px solid var(--line);background:rgba(255,255,255,.03);padding:4px 18px}
+details.fx summary{cursor:pointer;min-height:48px;display:flex;align-items:center;justify-content:space-between;font-weight:600;list-style:none}
+details.fx summary::-webkit-details-marker{display:none}
+details.fx[open]{padding-bottom:16px}
+.tapr{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
 </style>
 </head>
 <body>
+<div class="glow" aria-hidden="true"><i></i><i></i><i></i></div>
 
-<!-- Intro animée -->
-<div id="intro" aria-hidden="true">
-  <canvas id="inCv"></canvas>
-  <div class="lock" id="lock"><div class="lw" id="lw">KARAOKAY</div></div>
-  <div class="in-tag" id="inTag">Chante faux, c’est okay.</div>
-  <div class="skip">Touchez pour passer</div>
-</div>
-
-<!-- ========== Application principale (jukebox) ========== -->
-<div id="host" hidden>
-  <header class="top">
-    <div class="brand"><img src="icons/icon-192.png" alt=""><div>Karaokay<small>Chante faux, c’est okay.</small></div></div>
-    <button class="btn hot" id="bMics"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span>Micros</span><span class="badge" id="micCount" hidden>0</span></button>
-    <button class="btn ico ghost" id="bSettings" aria-label="Réglages"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-  </header>
-
-  <main class="grid">
-    <section>
-      <div class="stage" id="stage">
-        <div id="yt"></div>
-        <div class="lyr" id="lyr">
-          <div class="dots" id="dots"><i></i><i></i><i></i></div>
-          <div class="lcur" id="lcur"><div class="ball" id="ball"></div></div>
-          <div class="lnext" id="lnext"></div>
-          <div class="lyr-msg" id="lmsg"></div>
-        </div>
-        <div class="empty" id="empty">
-          <div>
-            <img src="icons/icon-192.png" alt="">
-            <h2>Choisis un son, la boule s'occupe du reste</h2>
-            <p>Cherche un titre ou colle un lien YouTube. Les paroles s'affichent en direct sur le clip, et chaque téléphone peut devenir un micro.</p>
-          </div>
-        </div>
-        <button class="btn ico xfull" id="bExitFull" aria-label="Quitter le plein écran"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
-      </div>
-
-      <div class="now">
-        <div class="meta">
-          <h1 id="nowTitle">Rien en lecture</h1>
-          <div class="src" id="nowSrc">Les paroles synchronisées viennent de LRCLIB.</div>
-        </div>
-        <div class="ctl">
-          <div class="off" title="Décalage des paroles">
-            <button id="offM" aria-label="Paroles plus tôt">−</button><span id="offV">0,0 s</span><button id="offP" aria-label="Paroles plus tard">+</button>
-          </div>
-          <button class="btn" id="bSync" title="Appuie au moment où la ligne commence"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Caler</button>
-          <button class="btn" id="bTempo"><svg class="i" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span id="tempoLbl">Tempo &amp; tonalité</span></button>
-          <button class="btn" id="bLyrics"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg>Paroles</button>
-          <button class="btn ico" id="bSize" aria-label="Taille du texte"><svg class="i" viewBox="0 0 24 24"><path d="M4 18 9 6l5 12M5.8 14h6.4M15 18l3-7 3 7"/></svg></button>
-          <button class="btn ico" id="bFull" aria-label="Plein écran"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-          <button class="btn hot" id="bNext"><svg class="i" viewBox="0 0 24 24"><path d="m6 5 9 7-9 7zM18 5v14"/></svg>Suivant</button>
-        </div>
-      </div>
-    </section>
-
-    <aside class="side">
-      <div class="card">
-        <form class="sform" id="sForm" autocomplete="off">
-          <input type="search" id="sInput" placeholder="Titre, artiste ou lien YouTube" enterkeyhint="search" aria-label="Recherche">
-          <button class="btn hot ico" aria-label="Chercher"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
-        </form>
-        <div class="seg" id="modeSeg">
-          <button class="chip on" data-mode="clip">Clip officiel</button>
-          <button class="chip" data-mode="karaoke">Version karaoké</button>
-          <button class="chip" data-mode="audio">Audio seul</button>
-        </div>
-        <div class="res" id="results"></div>
-      </div>
-      <div class="card">
-        <h3>File d'attente <span class="muted" id="qCount"></span></h3>
-        <ol class="q" id="queue" data-empty="Ajoute des sons avec « + File »."></ol>
-      </div>
-      <div class="card">
-        <h3>Déjà chantés</h3>
-        <ol class="q" id="hist" data-empty="L'historique apparaîtra ici."></ol>
-      </div>
-    </aside>
+<!-- ========== Accueil ========== -->
+<section id="home" hidden>
+  <main class="hero">
+    <h1 class="mark wm" id="mark" aria-label="Karaokay"></h1>
+    <p class="sub">Le karaoké où les téléphones deviennent des micros. Chantez le plus de paroles, gagnez des points.</p>
+    <button class="btn pri play" id="bPlay">Jouer</button>
+    <button class="alt" id="bBeMic">J'ai un code : ce téléphone devient un micro</button>
   </main>
-</div>
+  <footer class="foot">
+    Concept imaginé et créé par <b>Lenny Vaccaro</b> · 1er décembre 2026<br>
+    © 2026 Lenny Vaccaro. Tous droits réservés. Reproduction du concept interdite sans autorisation.<br>
+    Vidéos YouTube · paroles LRCLIB
+  </footer>
+</section>
 
-<!-- ========== Mode téléphone-micro ========== -->
-<div id="micApp" class="mm" hidden>
-  <div class="mm-top">
-    <div class="brand"><img src="icons/icon-192.png" alt=""><div>Karaokay<small>Mode micro</small></div></div>
-    <span class="status" id="mStatus"><i></i><span>Hors ligne</span></span>
+<!-- ========== Jeu ========== -->
+<section id="game" hidden>
+  <div class="vbox" id="vbox">
+    <div id="yt"></div>
+    <div class="lyr" id="lyr">
+      <div class="dots" id="dots"><i></i><i></i><i></i></div>
+      <div class="lcur" id="lcur"><div class="ball" id="ball"></div></div>
+      <div class="lnext" id="lnext"></div>
+      <div class="lyr-msg" id="lmsg"></div>
+    </div>
   </div>
-  <div class="mm-start" id="mStart">
+  <div class="shade t"></div>
+  <div class="empty" id="empty">
+    <div>
+      <h2>Quel son on chante ?</h2>
+      <p>Cherche un titre ou colle un lien YouTube. Les paroles défilent sur le clip, la boule vous guide.</p>
+      <button class="btn pri" id="bPick" style="min-height:54px;padding:0 30px;font-size:17px">Choisir un son</button>
+    </div>
+  </div>
+
+  <div class="hud top">
+    <button class="wm fade" id="bHome" aria-label="Retour à l'accueil">kara<span class="o"></span>kay</button>
+    <div class="board" id="board"></div>
+    <div class="acts fade">
+      <button class="ib" id="bSearch" aria-label="Chercher un son"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+      <button class="ib" id="bLobby" aria-label="Micros et joueurs"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button>
+      <button class="ib" id="bFull" aria-label="Plein écran"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button class="ib" id="bSettings" aria-label="Réglages"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+    </div>
+  </div>
+
+  <div class="hud bot fade" id="hudBot" hidden>
+    <div class="now"><b id="nowTitle"></b><span id="nowSrc"></span></div>
+    <div class="ctl">
+      <div class="off" title="Décalage des paroles"><button id="offM" aria-label="Paroles plus tôt">−</button><span id="offV">0,0 s</span><button id="offP" aria-label="Paroles plus tard">+</button></div>
+      <button class="btn" id="bSync">Caler</button>
+      <button class="btn" id="bLyrics">Paroles</button>
+      <button class="btn" id="bTempo"><span id="tempoLbl">Tempo</span></button>
+      <button class="ib" id="bSize" aria-label="Taille du texte"><svg class="i" viewBox="0 0 24 24"><path d="M4 18 9 6l5 12M5.8 14h6.4M15 18l3-7 3 7"/></svg></button>
+      <button class="btn pri" id="bNext">Suivant</button>
+    </div>
+  </div>
+
+  <aside class="drawer" id="drawer" aria-label="Choisir un son">
+    <div class="dh"><h3>Choisir un son</h3><button class="ib" id="bCloseDrawer" aria-label="Fermer"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <form class="sform" id="sForm" autocomplete="off">
+      <input type="search" id="sInput" placeholder="Titre, artiste ou lien YouTube" enterkeyhint="search" aria-label="Recherche">
+      <button class="ib on" aria-label="Chercher"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+    </form>
+    <div class="seg" id="modeSeg"><button class="chip" data-mode="clip">Clip</button><button class="chip" data-mode="karaoke">Version karaoké</button><button class="chip" data-mode="audio">Audio seul</button></div>
+    <div class="dscroll">
+      <div id="results"></div>
+      <h4>File d'attente <span id="qCount"></span></h4>
+      <ol class="q" id="queue" data-empty="Ajoute des sons avec « + File »."></ol>
+      <h4>Déjà chantés</h4>
+      <ol class="q" id="hist" data-empty="Rien pour l'instant."></ol>
+      <p class="dfoot">Karaokay · concept de Lenny Vaccaro · © 2026 Lenny Vaccaro, tous droits réservés.</p>
+    </div>
+  </aside>
+
+  <div class="over" id="lobby" hidden>
+    <div class="panel">
+      <div class="lobby">
+        <div>
+          <h2>Branchez vos micros</h2>
+          <p class="muted" style="margin:0">Chaque téléphone devient un micro avec son avatar et ses points. Celui qui chante le plus de paroles gagne.</p>
+          <ol class="steps">
+            <li><div><b>Même wifi</b>Connectez les téléphones au même wifi que cet écran. La 4G marche aussi.</div></li>
+            <li><div><b>Scannez le QR code</b>Avec l'appareil photo, ou ouvrez le lien et tapez le code.</div></li>
+            <li><div><b>Pseudo, avatar, micro</b>Chacun choisit son nom et son avatar, puis « Allumer le micro ».</div></li>
+            <li><div><b>Montez le son</b>Branchez cet écran sur une enceinte : les voix sortent ici, avec leurs effets.</div></li>
+          </ol>
+        </div>
+        <div class="qrc">
+          <div id="qr"></div>
+          <div class="code" id="roomCode">·····</div>
+          <div class="status" id="rStatus"><i></i><span>Ouverture de la salle…</span></div>
+        </div>
+      </div>
+      <div class="joined" id="joined"></div>
+      <div class="pact">
+        <button class="btn pri" id="bLobbyGo" style="min-height:52px;padding:0 28px">Choisir un son</button>
+        <button class="btn" id="bCopy">Copier le lien</button>
+        <button class="btn" id="bLocal">Micro de cet appareil</button>
+        <button class="btn" id="bNewCode">Nouveau code</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="over" id="results-over" hidden>
+    <div class="panel" style="width:min(620px,100%)">
+      <h2 id="rTitle">Fin du son</h2>
+      <p class="muted" id="rSub" style="margin:0"></p>
+      <div class="res" id="resList"></div>
+      <div class="pact"><button class="btn pri" id="bResNext" style="min-height:52px;padding:0 28px">Son suivant</button><span class="muted small" id="rCount"></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== Téléphone-micro ========== -->
+<section id="micApp" hidden>
+  <div class="mtop"><span class="wm">kara<span class="o"></span>kay</span><span class="status" id="mStatus"><i></i><span>Hors ligne</span></span></div>
+  <div class="mstart" id="mStart">
     <h1>Ton téléphone devient un micro</h1>
-    <div class="field" style="margin:0"><label for="mCode">Code de la salle</label><input type="text" id="mCode" maxlength="5" autocapitalize="characters" placeholder="Ex. K7Q2M" style="text-transform:uppercase;letter-spacing:.15em;font-weight:800"></div>
-    <div class="field" style="margin:0"><label for="mName">Ton nom de scène</label><input type="text" id="mName" maxlength="20" placeholder="Ex. Lenny"></div>
-    <button class="btn hot" id="mGo" style="min-height:54px;font-size:17px">Allumer le micro</button>
-    <p class="muted small">Le son de ta voix sort sur l'appareil où tourne le jukebox. Branche-le sur une enceinte, éloigne-toi un peu d'elle pour éviter le larsen, et garde l'écran allumé.</p>
-    <p class="small"><a href="./" id="mBack">Revenir au jukebox</a></p>
+    <div class="field" style="margin:0"><label for="mCode">Code de la salle</label><input type="text" id="mCode" maxlength="5" autocapitalize="characters" autocomplete="off" placeholder="Ex. K7Q2M" style="text-transform:uppercase;letter-spacing:.2em;font-weight:700"></div>
+    <div class="field" style="margin:0"><label for="mName">Ton pseudo</label><input type="text" id="mName" maxlength="14" placeholder="Ex. Lenny" autocomplete="off"></div>
+    <div class="field" style="margin:0"><label>Ton avatar</label><div class="avs" id="mAvs"></div></div>
+    <button class="btn pri" id="mGo" style="min-height:56px;font-size:17px">Allumer le micro</button>
+    <p class="muted small" style="margin:0">Ta voix sort sur l'écran du jeu. Tiens le téléphone près de ta bouche, loin de l'enceinte, et garde l'écran allumé.</p>
+    <button class="alt" id="mBack" style="opacity:1;justify-self:start;padding:0">Revenir à l'accueil</button>
   </div>
-  <div class="mm-live" id="mLive" hidden>
-    <button class="bigmic" id="mMute" aria-label="Couper ou rallumer le micro"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><small id="mMuteTxt">EN DIRECT</small></button>
-    <div class="mm-lyr"><div class="c" id="mLc">Les paroles s'afficheront ici</div><div class="n" id="mLn"></div></div>
-    <div class="tapr"><div id="mMeta" class="small muted">Tonalité : en écoute… · tempo : tape-le</div><button class="btn" id="mTap">Tap tempo</button></div>
-    <div class="card" id="mFx"></div>
+  <div class="mlive" id="mLive" hidden>
+    <button class="me" id="mMe" aria-label="Couper ou rallumer le micro"><span id="mAv"></span><small id="mMeTxt">EN DIRECT</small></button>
+    <div class="mrate" id="mRate"></div>
+    <div class="mpts"><span id="mPts">0</span><small>points · <span id="mRank">—</span></small></div>
+    <div class="mlyr"><div class="c" id="mLc">Les paroles s'afficheront ici</div><div class="n" id="mLn"></div></div>
+    <details class="fx"><summary>Effets de voix <span class="muted small" id="mMeta"></span></summary><div id="mFx"></div>
+      <div class="tapr"><span class="muted small">Tempo du son</span><button class="btn" id="mTap">Tap tempo</button></div></details>
   </div>
-</div>
+</section>
 
 <div id="sheetRoot"></div>
 
