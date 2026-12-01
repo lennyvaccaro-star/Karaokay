@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Karaokay · karaoké</title>
+<meta name="description" content="Jukebox karaoké : tous les sons de YouTube, paroles en direct avec la boule, et vos téléphones deviennent des micros.">
+<meta name="theme-color" content="#0b0a10">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Karaokay">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: soirée karaoké, chaude et nocturne — on chante faux et c’est okay.
+   IDEA: un vieux jukebox dont les ondes passent par le wifi ; la boule rebondit de mot en mot.
+   PICTURE: l'écran vidéo avec les paroles et la boule, le reste est le juke-box autour.
+   COLOUR and TYPE: noir de nuit, rouge, orange chaud, bleu nuit ; Unbounded pour la marque, Manrope pour tout le reste.
+   LAYOUT: scène en grand à gauche, recherche + file d'attente à droite ; tout empilé sur téléphone. */
+:root{color-scheme:dark;--bg:#0b0a10;--panel:#14121b;--panel2:#1b1824;--line:#2b2735;--ink:#f6efe6;--mute:#a59dac;--red:#e8333a;--org:#ff8a3d;--blue:#16224a;--r:16px;
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);font-weight:700;font-size:15px;white-space:nowrap}
+.btn:hover{border-color:#4a4356}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.chip:focus-visible{outline:2px solid var(--org);outline-offset:2px}
+.btn.hot{background:linear-gradient(135deg,var(--org),var(--red));border-color:transparent;color:#1a0b06}
+.btn.ghost{background:transparent}
+.btn.ico{width:44px;padding:0}
+.badge{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--red);color:#fff;font-size:12px;line-height:20px;text-align:center}
+input[type=text],input[type=search],input[type=password],select,textarea{width:100%;min-height:46px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:#0f0d15;font-size:16px}
+textarea{min-height:140px;font:14px/1.45 ui-monospace,Menlo,monospace;color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--org);height:30px}
+.muted{color:var(--mute)}
+.small{font-size:13px}
+
+/* ---------- Intro ---------- */
+#intro{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:radial-gradient(60% 50% at 50% 45%,#2a0f12 0%,var(--bg) 70%);transition:opacity .6s,visibility .6s}
+#intro.out{opacity:0;visibility:hidden}
+.in-wrap{display:grid;justify-items:center;gap:22px;padding:24px}
+.in-logo{width:min(34vw,170px);aspect-ratio:1;position:relative}
+.in-logo svg{width:100%;height:100%;overflow:visible}
+.in-logo .wv{opacity:0;transform-origin:256px 262px;transform:scale(.6)}
+#intro.waves .wv{animation:wv .7s cubic-bezier(.2,.8,.2,1) forwards}
+#intro.waves .wv:nth-of-type(2){animation-delay:.12s}#intro.waves .wv:nth-of-type(3){animation-delay:.24s}
+@keyframes wv{to{opacity:1;transform:scale(1)}}
+.in-logo .mic{transform-origin:256px 400px;transform:translateY(40px) scale(.9);opacity:0;transition:transform .6s cubic-bezier(.2,1.4,.3,1),opacity .4s}
+#intro.waves .mic{transform:none;opacity:1}
+.word{position:relative;font:800 clamp(30px,8.5vw,68px)/1 Unbounded,system-ui,sans-serif;letter-spacing:.02em;white-space:nowrap;padding-top:.9em}
+.word span{color:#3a3442;transition:color .15s}
+.word span.lit{color:var(--ink);text-shadow:0 0 18px rgba(255,138,61,.55)}
+.word .ib{position:absolute;left:0;top:0;width:.32em;height:.32em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe0c2,var(--org) 45%,var(--red));box-shadow:0 0 18px var(--org);will-change:transform}
+.in-tag{font-weight:700;color:var(--mute);opacity:0;transition:opacity .5s .2s;letter-spacing:.01em}
+#intro.waves .in-tag{opacity:1}
+.skip{position:absolute;bottom:calc(20px + var(--sb));color:var(--mute);font-size:13px}
+
+/* ---------- Host layout ---------- */
+.top{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--st)) max(16px,var(--sr)) 10px max(16px,var(--sl));position:sticky;top:0;z-index:20;background:rgba(11,10,16,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid #1d1a25}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto;font:800 19px/1 Unbounded,system-ui,sans-serif;letter-spacing:.01em}
+.brand img{width:34px;height:34px;border-radius:9px}
+.brand small{display:block;font:600 11px/1.3 Manrope,sans-serif;color:var(--mute);letter-spacing:0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;padding:18px max(16px,var(--sr)) calc(28px + var(--sb)) max(16px,var(--sl));max-width:1500px;margin:0 auto}
+@media(max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Stage */
+.stage{position:relative;aspect-ratio:16/9;background:#000;border-radius:var(--r);overflow:hidden;container-type:inline-size;box-shadow:0 30px 80px -30px rgba(232,51,58,.45),0 0 0 1px #221e2b}
+.stage #yt,.stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.stage.full,.stage:fullscreen{position:fixed;inset:0;z-index:60;aspect-ratio:auto;width:100%;height:100%;border-radius:0}
+.stage:-webkit-full-screen{width:100%;height:100%;border-radius:0}
+.lyr{position:absolute;left:0;right:0;bottom:0;padding:9cqw 5cqw 5.5cqw;pointer-events:none;text-align:center;background:linear-gradient(to top,rgba(5,4,10,.82),rgba(5,4,10,.55) 55%,transparent)}
+.lyr.hide{display:none}
+.stage.full .lyr,.stage:fullscreen .lyr{padding-bottom:calc(5cqw + var(--sb))}
+.lcur{position:relative;display:inline-block;font:800 clamp(17px,var(--fs,4.4cqw),72px)/1.25 Manrope,system-ui,sans-serif;filter:drop-shadow(0 2px 3px rgba(0,0,0,.9));max-width:100%;padding-top:.75em}
+.lcur .w{display:inline-block;margin:0 .12em;--p:0;background:linear-gradient(90deg,var(--org),#ff5a3c calc(var(--p)*100%),#fff calc(var(--p)*100%));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lnext{margin-top:.5em;font:700 clamp(13px,calc(var(--fs,4.4cqw)*.62),46px)/1.3 Manrope,sans-serif;color:rgba(255,255,255,.62);filter:drop-shadow(0 1px 2px #000);min-height:1.3em}
+.ball{position:absolute;left:0;top:0;width:.36em;height:.36em;margin-left:-.18em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe7cf,var(--org) 45%,var(--red));box-shadow:0 0 .35em rgba(255,138,61,.9);will-change:transform;opacity:0;transition:opacity .2s}
+.ball.on{opacity:1}
+.dots{display:flex;justify-content:center;gap:.4em;font-size:clamp(14px,3cqw,40px);height:.6em;margin-bottom:.4em}
+.dots i{width:.55em;height:.55em;border-radius:50%;background:var(--org);opacity:.2;transition:opacity .2s}
+.dots i.on{opacity:1}
+.lyr-msg{font:700 clamp(13px,2.4cqw,26px)/1.3 Manrope,sans-serif;color:rgba(255,255,255,.75)}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:6cqw;background:radial-gradient(70% 70% at 50% 40%,#2a1015,#0b0a10 75%)}
+.empty img{width:clamp(64px,16cqw,150px)}
+.empty h2{font:800 clamp(18px,4cqw,40px)/1.1 Unbounded,sans-serif;margin:2cqw 0 1cqw;text-wrap:balance}
+.empty p{margin:0 auto;max-width:40ch;color:var(--mute);font-size:clamp(13px,2cqw,17px)}
+.xfull{position:absolute;top:calc(12px + var(--st));right:calc(12px + var(--sr));z-index:3;display:none}
+.stage.full .xfull,.stage:fullscreen .xfull{display:inline-flex}
+
+.now{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:14px}
+.now .meta{flex:1 1 240px}
+.now h1{margin:0;font:800 clamp(18px,2.2vw,26px)/1.15 Unbounded,sans-serif;text-wrap:balance}
+.now .src{font-size:13px;color:var(--mute)}
+.now .src b{color:var(--org);font-weight:700}
+.ctl{display:flex;flex-wrap:wrap;gap:8px}
+.off{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;background:var(--panel2)}
+.off button{width:40px;min-height:44px;border:0;background:none;font-weight:800;font-size:18px}
+.off span{min-width:62px;text-align:center;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+
+/* Side */
+.side{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--panel);border:1px solid #221e2b;border-radius:var(--r);padding:16px}
+.card h3{margin:0 0 12px;font:800 15px/1.2 Unbounded,sans-serif;display:flex;align-items:center;gap:8px}
+.card h3 .muted{font:600 13px Manrope,sans-serif;margin-left:auto}
+.sform{display:flex;gap:8px}
+.seg{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.chip{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:13px;font-weight:700;color:var(--mute)}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.res{display:grid;gap:8px;margin-top:12px;max-height:min(62vh,640px);overflow:auto;overscroll-behavior:contain}
+.res:empty{display:none}
+.it{display:grid;grid-template-columns:104px minmax(0,1fr);gap:10px;align-items:center;padding:6px;border-radius:12px}
+.it:hover{background:var(--panel2)}
+.it .th{position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#222}
+.it .th img{width:100%;height:100%;object-fit:cover;display:block}
+.it .th span{position:absolute;right:4px;bottom:4px;padding:1px 5px;border-radius:4px;background:rgba(0,0,0,.8);font-size:11px;font-weight:700}
+.it .tt{font-weight:700;font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.it .au{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .ac{display:flex;gap:6px;margin-top:6px}
+.it .ac button{min-height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);font-size:13px;font-weight:800}
+.it .ac button.go{background:var(--org);border-color:var(--org);color:#1a0b06}
+.note{padding:12px;border-radius:12px;background:#1a1520;border:1px dashed #3a3346;font-size:14px;color:var(--mute)}
+.note b{color:var(--ink)}
+.q{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.q li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 6px;border-radius:10px}
+.q li:hover{background:var(--panel2)}
+.q .n{font:800 13px Unbounded,sans-serif;color:var(--org);text-align:center}
+.q .t{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q .a{font-size:12px;color:var(--mute)}
+.q button{width:36px;height:36px;border-radius:50%;border:0;background:none;color:var(--mute)}
+.q button:hover{color:var(--ink);background:#2a2634}
+.q:empty::after{content:attr(data-empty);display:block;color:var(--mute);font-size:14px;padding:4px}
+
+/* Sheet */
+.sheet{position:fixed;inset:0;z-index:80;display:grid;place-items:end center;background:rgba(5,4,8,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.sheet>.box{width:min(640px,100%);max-height:92vh;overflow:auto;background:var(--panel);border:1px solid #2a2634;border-bottom:0;border-radius:22px 22px 0 0;padding:20px max(20px,var(--sr)) calc(24px + var(--sb)) max(20px,var(--sl));animation:up .28s cubic-bezier(.2,.9,.3,1)}
+@media(min-width:700px){.sheet{place-items:center}.sheet>.box{border-radius:22px;border-bottom:1px solid #2a2634}}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.sh-h{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.sh-h h2{margin:0 auto 0 0;font:800 20px/1.2 Unbounded,sans-serif}
+.room{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;padding:16px;border-radius:16px;background:linear-gradient(135deg,#221018,#16182c)}
+@media(max-width:520px){.room{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}}
+#qr{width:168px;height:168px;padding:10px;background:#fff;border-radius:14px;display:grid;place-items:center}
+#qr img,#qr canvas{width:148px!important;height:148px!important}
+.code{font:800 clamp(30px,7vw,42px)/1 Unbounded,sans-serif;letter-spacing:.12em;color:var(--org)}
+.link{font-size:12px;color:var(--mute);word-break:break-all;margin:8px 0}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--mute)}
+.status i{width:8px;height:8px;border-radius:50%;background:#665e70}
+.status.ok i{background:#3ddc84;box-shadow:0 0 8px #3ddc84}.status.err i{background:var(--red)}
+.mics{display:grid;gap:10px;margin-top:16px}
+.mc{padding:12px;border-radius:14px;background:var(--panel2);border:1px solid #2a2634}
+.mc-h{display:flex;align-items:center;gap:10px}
+.mc-h b{margin-right:auto;font-size:15px}
+.meter{height:6px;border-radius:3px;background:#2a2634;overflow:hidden;margin:10px 0}
+.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3ddc84,var(--org) 70%,var(--red));transition:width .06s linear}
+.rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}
+@media(max-width:520px){.rows{grid-template-columns:minmax(0,1fr)}}
+.rows label{font-size:12px;font-weight:700;color:var(--mute);display:block}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.field{display:grid;gap:6px;margin:14px 0}
+.field label{font-weight:700;font-size:14px}
+ol.steps{margin:6px 0 0;padding-left:20px;color:var(--mute);font-size:14px}
+ol.steps li{margin:3px 0}
+a{color:var(--org)}
+.lyrlist{display:grid;gap:6px;max-height:40vh;overflow:auto;margin-top:10px}
+.lyrlist button{text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2)}
+.lyrlist button.on{border-color:var(--org)}
+.lyrlist small{display:block;color:var(--mute);font-size:12px}
+.toast{position:fixed;left:50%;bottom:calc(24px + var(--sb));transform:translateX(-50%);z-index:120;padding:12px 18px;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:800;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);animation:up .25s}
+
+/* ---------- Phone mic mode ---------- */
+.mm{min-height:100%;display:flex;flex-direction:column;padding:calc(14px + var(--st)) max(18px,var(--sr)) calc(18px + var(--sb)) max(18px,var(--sl));background:radial-gradient(90% 60% at 50% 30%,#241018,var(--bg) 70%)}
+.mm-top{display:flex;align-items:center;gap:10px}
+.mm-top .brand{font-size:16px}
+.mm-start{flex:1;display:grid;align-content:center;gap:16px;max-width:440px;width:100%;margin:0 auto}
+.mm-start h1{font:800 clamp(26px,8vw,36px)/1.1 Unbounded,sans-serif;margin:0;text-wrap:balance}
+.mm-live{flex:1;display:flex;flex-direction:column;gap:16px;max-width:520px;width:100%;margin:0 auto;padding-top:10px}
+.bigmic{position:relative;width:min(56vw,230px);aspect-ratio:1;margin:8px auto 0;border-radius:50%;border:0;background:radial-gradient(circle at 38% 32%,#ffd9b8,var(--org) 40%,var(--red) 80%);box-shadow:0 0 0 calc(var(--lv,0)*26px + 6px) rgba(255,138,61,.22),0 0 0 calc(var(--lv,0)*52px + 12px) rgba(232,51,58,.12),0 20px 60px rgba(232,51,58,.4);transition:box-shadow .08s linear;display:grid;place-items:center;color:#1a0b06}
+.bigmic svg{width:34%;height:34%;stroke-width:2.2}
+.bigmic.off{background:radial-gradient(circle at 38% 32%,#5a5262,#2b2634 70%);color:var(--mute);box-shadow:none}
+.bigmic small{position:absolute;bottom:18%;font:800 12px Manrope,sans-serif;letter-spacing:.02em}
+.mm-lyr{text-align:center;min-height:96px}
+.mm-lyr .c{font:800 clamp(20px,6vw,28px)/1.25 Manrope,sans-serif}
+.tapr{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.tapr .btn{flex:none}
+.tempo-big{font:800 clamp(34px,9vw,52px)/1 Unbounded,sans-serif;color:var(--org);font-variant-numeric:tabular-nums}
+.tapbtn{width:100%;min-height:84px;border-radius:20px;font:800 22px Unbounded,sans-serif;letter-spacing:.04em}
+.tapbtn:active{transform:scale(.98);filter:brightness(1.15)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:520px){.two{grid-template-columns:minmax(0,1fr)}}
+.mm-lyr .n{margin-top:6px;color:var(--mute);font-weight:700}
+</style>
+</head>
+<body>
+
+<!-- Intro animée -->
+<div id="intro" aria-hidden="true">
+  <div class="in-wrap">
+    <div class="in-logo">
+      <svg viewBox="0 0 512 512">
+        <defs>
+          <radialGradient id="ig" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#ffd2a8"/><stop offset=".35" stop-color="#ff8a3d"/><stop offset="1" stop-color="#e8333a"/></radialGradient>
+          <linearGradient id="ih" x1="0" x2="1"><stop offset="0" stop-color="#b8212a"/><stop offset=".5" stop-color="#e8333a"/><stop offset="1" stop-color="#9c1b24"/></linearGradient>
+        </defs>
+        <g fill="none" stroke-linecap="round" stroke-width="24" stroke="#ff8a3d">
+          <path class="wv" d="M181.8 187.8A105 105 0 0 1 330.2 187.8"/>
+          <path class="wv" d="M149.9 155.9A150 150 0 0 1 362.1 155.9" stroke-opacity=".6"/>
+          <path class="wv" d="M118.1 124.1A195 195 0 0 1 393.9 124.1" stroke-opacity=".3"/>
+        </g>
+        <g class="mic">
+          <path d="M230 318h52l-8 118a18 18 0 0 1-36 0z" fill="url(#ih)"/>
+          <rect x="222" y="306" width="68" height="18" rx="9" fill="#2a2634"/>
+          <circle cx="256" cy="262" r="60" fill="url(#ig)"/>
+          <ellipse cx="236" cy="240" rx="18" ry="11" fill="#fff" fill-opacity=".55" transform="rotate(-30 236 240)"/>
+        </g>
+      </svg>
+    </div>
+    <div class="word" id="inWord"></div>
+    <div class="in-tag">Chante faux, c’est okay.</div>
+  </div>
+  <div class="skip">Touchez pour passer</div>
+</div>
+
+<!-- ========== Application principale (jukebox) ========== -->
+<div id="host" hidden>
+  <header class="top">
+    <div class="brand"><img src="icons/icon-192.png" alt=""><div>Karaokay<small>Chante faux, c’est okay.</small></div></div>
+    <button class="btn hot" id="bMics"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span>Micros</span><span class="badge" id="micCount" hidden>0</span></button>
+    <button class="btn ico ghost" id="bSettings" aria-label="Réglages"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </header>
+
+  <main class="grid">
+    <section>
+      <div class="stage" id="stage">
+        <div id="yt"></div>
+        <div class="lyr" id="lyr">
+          <div class="dots" id="dots"><i></i><i></i><i></i></div>
+          <div class="lcur" id="lcur"><div class="ball" id="ball"></div></div>
+          <div class="lnext" id="lnext"></div>
+          <div class="lyr-msg" id="lmsg"></div>
+        </div>
+        <div class="empty" id="empty">
+          <div>
+            <img src="icons/icon-192.png" alt="">
+            <h2>Choisis un son, la boule s'occupe du reste</h2>
+            <p>Cherche un titre ou colle un lien YouTube. Les paroles s'affichent en direct sur le clip, et chaque téléphone peut devenir un micro.</p>
+          </div>
+        </div>
+        <button class="btn ico xfull" id="bExitFull" aria-label="Quitter le plein écran"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+
+      <div class="now">
+        <div class="meta">
+          <h1 id="nowTitle">Rien en lecture</h1>
+          <div class="src" id="nowSrc">Les paroles synchronisées viennent de LRCLIB.</div>
+        </div>
+        <div class="ctl">
+          <div class="off" title="Décalage des paroles">
+            <button id="offM" aria-label="Paroles plus tôt">−</button><span id="offV">0,0 s</span><button id="offP" aria-label="Paroles plus tard">+</button>
+          </div>
+          <button class="btn" id="bSync" title="Appuie au moment où la ligne commence"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Caler</button>
+          <button class="btn" id="bTempo"><svg class="i" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span id="tempoLbl">Tempo &amp; tonalité</span></button>
+          <button class="btn" id="bLyrics"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg>Paroles</button>
+          <button class="btn ico" id="bSize" aria-label="Taille du texte"><svg class="i" viewBox="0 0 24 24"><path d="M4 18 9 6l5 12M5.8 14h6.4M15 18l3-7 3 7"/></svg></button>
+          <button class="btn ico" id="bFull" aria-label="Plein écran"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+          <button class="btn hot" id="bNext"><svg class="i" viewBox="0 0 24 24"><path d="m6 5 9 7-9 7zM18 5v14"/></svg>Suivant</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="card">
+        <form class="sform" id="sForm" autocomplete="off">
+          <input type="search" id="sInput" placeholder="Titre, artiste ou lien YouTube" enterkeyhint="search" aria-label="Recherche">
+          <button class="btn hot ico" aria-label="Chercher"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+        </form>
+        <div class="seg" id="modeSeg">
+          <button class="chip on" data-mode="clip">Clip officiel</button>
+          <button class="chip" data-mode="karaoke">Version karaoké</button>
+          <button class="chip" data-mode="audio">Audio seul</button>
+        </div>
+        <div class="res" id="results"></div>
+      </div>
+      <div class="card">
+        <h3>File d'attente <span class="muted" id="qCount"></span></h3>
+        <ol class="q" id="queue" data-empty="Ajoute des sons avec « + File »."></ol>
+      </div>
+      <div class="card">
+        <h3>Déjà chantés</h3>
+        <ol class="q" id="hist" data-empty="L'historique apparaîtra ici."></ol>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<!-- ========== Mode téléphone-micro ========== -->
+<div id="micApp" class="mm" hidden>
+  <div class="mm-top">
+    <div class="brand"><img src="icons/icon-192.png" alt=""><div>Karaokay<small>Mode micro</small></div></div>
+    <span class="status" id="mStatus"><i></i><span>Hors ligne</span></span>
+  </div>
+  <div class="mm-start" id="mStart">
+    <h1>Ton téléphone devient un micro</h1>
+    <div class="field" style="margin:0"><label for="mCode">Code de la salle</label><input type="text" id="mCode" maxlength="5" autocapitalize="characters" placeholder="Ex. K7Q2M" style="text-transform:uppercase;letter-spacing:.15em;font-weight:800"></div>
+    <div class="field" style="margin:0"><label for="mName">Ton nom de scène</label><input type="text" id="mName" maxlength="20" placeholder="Ex. Lenny"></div>
+    <button class="btn hot" id="mGo" style="min-height:54px;font-size:17px">Allumer le micro</button>
+    <p class="muted small">Le son de ta voix sort sur l'appareil où tourne le jukebox. Branche-le sur une enceinte, éloigne-toi un peu d'elle pour éviter le larsen, et garde l'écran allumé.</p>
+    <p class="small"><a href="./" id="mBack">Revenir au jukebox</a></p>
+  </div>
+  <div class="mm-live" id="mLive" hidden>
+    <button class="bigmic" id="mMute" aria-label="Couper ou rallumer le micro"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><small id="mMuteTxt">EN DIRECT</small></button>
+    <div class="mm-lyr"><div class="c" id="mLc">Les paroles s'afficheront ici</div><div class="n" id="mLn"></div></div>
+    <div class="tapr"><div id="mMeta" class="small muted">Tonalité : en écoute… · tempo : tape-le</div><button class="btn" id="mTap">Tap tempo</button></div>
+    <div class="card" id="mFx"></div>
+  </div>
+</div>
+
+<div id="sheetRoot"></div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>

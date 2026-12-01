@@ -1,0 +1,39 @@
+KARAOKAY — karaoké jukebox
+=============================
+
+METTRE EN LIGNE (gratuit, 1 minute, une seule fois — à faire depuis un ordinateur)
+1. Va sur https://app.netlify.com/drop (crée un compte gratuit si besoin).
+2. Glisse le dossier « karaokay » (ou le fichier .zip) dans la page.
+3. Netlify te donne une adresse en https://….netlify.app  → c'est ton appli.
+   (Tu peux la renommer dans Site settings → Change site name, ex. karaokay-le2ny.netlify.app)
+Autre option : GitHub Pages ou Vercel. Il faut juste un hébergement en HTTPS
+(obligatoire pour le micro et l'installation sur l'écran d'accueil).
+
+L'INSTALLER SUR LE TÉLÉPHONE
+- iPhone (Safari) : bouton Partager → « Sur l'écran d'accueil ».
+- Android (Chrome) : menu ⋮ → « Installer l'application ».
+
+CHERCHER DANS TOUT YOUTUBE
+Réglages (roue dentée) → colle ta clé API YouTube gratuite (les étapes sont dans l'appli).
+Sans clé : colle un lien YouTube dans la barre de recherche, ça marche aussi.
+
+LES TÉLÉPHONES-MICROS
+1. Sur l'appareil jukebox (télé, ordi, tablette branchée sur l'enceinte) : bouton « Micros ».
+2. Les autres scannent le QR code → « Allumer le micro ».
+3. Chacun règle ses effets : Naturel, Studio, Autotune, Grande salle, Écho
+   + réverb, delay, autotune avec tonalité et gamme.
+
+TEMPO & TONALITÉ
+- Tonalité : l'appli écoute les notes chantées au micro et trouve la tonalité du son
+  en quelques phrases. L'autotune des micros réglés sur « Auto » s'y cale tout seul.
+  Tu peux aussi la choisir à la main (bouton « Tempo & tonalité »).
+- Tempo : tape en rythme sur TAP (ou touche T, ou depuis un téléphone-micro).
+  L'écho se cale dessus : noire, croche pointée, croche ou double croche.
+- Les deux sont mémorisés pour chaque clip.
+
+BON À SAVOIR
+- Latence : entre 0,1 et 0,3 s selon le wifi. Évite les enceintes Bluetooth (elles ajoutent du retard) : préfère un câble.
+- Larsen : éloigne les téléphones-micros de l'enceinte.
+- Paroles en avance ou en retard ? Bouton « Caler » au moment où la ligne affichée commence. C'est mémorisé par clip.
+- Le mode « Audio seul » colle souvent mieux aux paroles que les clips (pas d'intro).
+- Paroles : LRCLIB (base libre). Si un son n'y est pas, « Paroles » → coller un fichier .lrc.
