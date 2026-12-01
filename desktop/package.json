@@ -1,0 +1,37 @@
+{
+  "name": "karaokay",
+  "productName": "Karaokay",
+  "version": "1.0.0",
+  "description": "Karaokay pour Mac : le karaoké où les téléphones deviennent des micros. Concept de Lenny Vaccaro.",
+  "author": "Lenny Vaccaro",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "app": "electron-builder --mac dir --universal --publish never"
+  },
+  "dependencies": {
+    "@ghostery/adblocker-electron": "^2.1.1",
+    "cross-fetch": "^4.0.0"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "fr.lennyvaccaro.karaokay",
+    "productName": "Karaokay",
+    "copyright": "© 2026 Lenny Vaccaro",
+    "files": ["main.js", "preload.js", "yt-noads.js", "icon.png", "package.json"],
+    "mac": {
+      "category": "public.app-category.music",
+      "icon": "icon.png",
+      "identity": null,
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Karaokay utilise le micro de ce Mac pour que tu puisses chanter."
+      }
+    }
+  }
+}
