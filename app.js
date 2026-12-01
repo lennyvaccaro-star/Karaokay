@@ -896,7 +896,7 @@ function startHost() {
   function renderJoined() {
     const box = $('#joined'); box.innerHTML = '';
     if (!players.size) { box.innerHTML = '<span class="muted">En attente des joueurs…</span>'; return; }
-    for (const p of players.values()) { const el = chip(p); const mm = [...room.mics.values()].find((x) => x.pid === p.pid); el.querySelector('.pt').textContent = p.online ? (mm && mm.lat ? '≈ ' + mm.lat + ' ms' : 'prêt') : 'hors ligne'; el.addEventListener('click', () => playerSheet(p)); box.appendChild(el); }
+    for (const p of players.values()) { const el = chip(p); const mm = [...room.mics.values()].find((x) => x.pid === p.pid); el.querySelector('.pt').textContent = p.online ? (mm && mm.wired ? 'câble' : mm && mm.lat ? '≈ ' + mm.lat + ' ms' : 'prêt') : 'hors ligne'; el.addEventListener('click', () => playerSheet(p)); box.appendChild(el); }
   }
   function animatePoints() {
     for (const p of players.values()) {
@@ -1331,7 +1331,7 @@ function startHost() {
     try { m.audioEl && (m.audioEl.srcObject = null); } catch {}
     try { m.call && m.call.close(); } catch {}
     try { m.conn && m.conn.close(); } catch {}
-    if (id === 'local' && m.stream) m.stream.getTracks().forEach((t) => t.stop());
+    if ((id === 'local' || m.wired) && m.stream) m.stream.getTracks().forEach((t) => t.stop());
     room.mics.delete(id);
     const p = players.get(m.pid);
     if (p && ![...room.mics.values()].some((x) => x.pid === p.pid)) { p.online = false; renderBoard(); }
@@ -1471,8 +1471,59 @@ function startHost() {
       const m = getMic('local'); m.stream = s;
       m.chain = makeChain(room.ctx.createMediaStreamSource(s), m); m.chain.set(m.fx, m.muted);
       bindPlayer(m, 'local', 'Hôte', 7); b.textContent = 'Couper le micro de cet appareil';
+      scanInputs(true);
     } catch { toast('Micro refusé ou indisponible'); }
   });
+
+  // ---------- micros branchés par câble (iPhone en USB, micro USB, interface audio) ----------
+  // Un iPhone branché au Mac apparaît comme un micro (Continuity Camera) : on le détecte et on le
+  // transforme en joueur, sans passer par le wifi.
+  const VIRTUAL = /blackhole|loopback|soundflower|zoom|teams|krisp|aggregate|agrégé|multi-output|virtual|default|par défaut|communications/i;
+  const PHONE = /iphone|ipad|android|galaxy|pixel/i;
+  let knownInputs = null, wiredBusy = false;
+  const shortName = (label) => {
+    const l = String(label || '').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '').replace(/\s*(microphone|micro)\s*$/i, '').trim();
+    if (/iphone/i.test(l)) { const m = l.match(/iphone (?:de |of )?(.+)/i); return m && !/^\d/.test(m[1]) ? m[1].replace(/[’']s$/, '').slice(0, 14) : 'iPhone'; }
+    return l.slice(0, 14) || 'Micro câble';
+  };
+  async function addWiredMic(dev, silent) {
+    const id = 'wired:' + dev.deviceId;
+    if (room.mics.has(id)) return;
+    try {
+      await ensureAudio();
+      const s = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: dev.deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false, latency: 0, channelCount: 1 } });
+      const m = getMic(id); m.stream = s; m.wired = true; m.label = dev.label;
+      m.chain = makeChain(room.ctx.createMediaStreamSource(s), m); m.chain.set(m.fx, m.muted);
+      let h = 0; for (const c of dev.label || id) h = (h * 31 + c.charCodeAt(0)) | 0;
+      bindPlayer(m, 'wired:' + (dev.label || dev.deviceId), shortName(dev.label), Math.abs(h) % AVATARS.length);
+      if (!silent) toast('Micro branché : ' + (dev.label || 'micro USB') + ' · sans wifi, sans latence réseau');
+    } catch (e) { if (!silent) toast('Micro branché détecté, mais l’accès a été refusé'); }
+  }
+  async function scanInputs(initial) {
+    if (wiredBusy || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+    wiredBusy = true;
+    try {
+      const list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications');
+      if (!list.some((d) => d.label)) { wiredBusy = false; return; }            // pas encore la permission micro
+      const ids = new Set(list.map((d) => d.deviceId));
+      for (const m of [...room.mics.values()]) if (m.wired && !ids.has(m.id.slice(6))) { toast((m.label || 'Micro') + ' débranché'); removeMic(m.id); }
+      for (const d of list) {
+        if (VIRTUAL.test(d.label)) continue;
+        const isNew = knownInputs && !knownInputs.has(d.deviceId);
+        if (PHONE.test(d.label) || (isNew && !initial)) await addWiredMic(d);   // téléphone : toujours ; autre micro : seulement s'il vient d'être branché
+      }
+      knownInputs = ids;
+    } catch {}
+    wiredBusy = false;
+  }
+  async function wiredReady() {
+    let ok = /Electron/i.test(navigator.userAgent);
+    try { if (!ok && navigator.permissions) ok = (await navigator.permissions.query({ name: 'microphone' })).state === 'granted'; } catch {}
+    if (ok) scanInputs(true);
+  }
+  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => { if (!game.hidden) setTimeout(() => scanInputs(false), 600); });
+  $('#bPlay').addEventListener('click', () => setTimeout(wiredReady, 400));
+  setInterval(() => { if (!game.hidden && knownInputs) scanInputs(false); }, 5000);   // filet de sécurité si l'événement ne vient pas
 
   renderBoard(); renderNow();
 }
