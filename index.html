@@ -350,7 +350,7 @@ details.fx[open]{padding-bottom:16px}
   <div class="hud bot fade" id="hudBot" hidden>
     <div class="now"><b id="nowTitle"></b><span id="nowSrc"></span></div>
     <div class="ctl">
-      <div class="off" title="Décalage des paroles"><button id="offM" aria-label="Paroles plus tôt">−</button><span id="offV">0,0 s</span><button id="offP" aria-label="Paroles plus tard">+</button></div>
+      <div class="off" title="Décalage des paroles"><button id="offM" aria-label="Paroles plus tôt">−</button><span id="offV" role="button" title="Toucher pour remettre à zéro" style="cursor:pointer">0,0 s</span><button id="offP" aria-label="Paroles plus tard">+</button></div>
       <button class="btn" id="bSync">Caler</button>
       <button class="btn" id="bLyrics">Paroles</button>
       <button class="btn" id="bTempo"><span id="tempoLbl">Tempo</span></button>
@@ -442,6 +442,6 @@ details.fx[open]{padding-bottom:16px}
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
-<script src="app.js" defer></script>
+<script src="app.js?v=11" defer></script>
 </body>
 </html>

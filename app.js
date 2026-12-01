@@ -581,7 +581,7 @@ function startHost() {
   // et on corrige la vitesse en douceur au lieu de recaler par à-coups.
   const clock = { base: 0, at: performance.now(), playing: false, rate: 1 };
   const now = () => clock.playing ? clock.base + ((performance.now() - clock.at) / 1000) * clock.rate : clock.base;
-  const yt = { dur: 0, rate: 1, state: -1, ad: false };
+  const yt = { dur: 0, mainDur: 0, rate: 1, state: -1, ad: false };
   window.onYouTubeIframeAPIReady = () => {
     const pv = { playsinline: 1, rel: 0, modestbranding: 1, fs: 0, iv_load_policy: 3, cc_load_policy: 0, controls: 1 };
     if (/^https?:/.test(location.protocol)) pv.origin = location.origin;
@@ -598,8 +598,11 @@ function startHost() {
 
   // Pub YouTube : la vidéo jouée n'a pas la durée du son (plus courte que ses propres paroles, ou différente de la durée connue).
   function isAd(d) {
-    if (!cur || !d) return false;
-    if (cur.dur && Math.abs(d - cur.dur) > 3) return true;
+    if (!cur) return false;
+    try { const vd = player && player.getVideoData && player.getVideoData(); if (vd && vd.video_id && vd.video_id !== cur.id) return true; } catch {}
+    if (!d) return false;
+    if (cur.dur && Math.abs(d - cur.dur) > 3) return true;               // durée connue (recherche) ≠ durée jouée
+    if (yt.mainDur && Math.abs(d - yt.mainDur) > 3) return true;         // la durée a changé en cours de route (pub au milieu)
     const L = Ly.lines; return !!(L && L.length && d < 120 && d < L[L.length - 1].t * 0.6);
   }
   function setAd(v) {
@@ -609,6 +612,7 @@ function startHost() {
     else { setLyrMsg(Ly.lines || !cur ? '' : lmsg.textContent); Ly.disp = -2; resetScoring(); }
   }
   function sample(t, at) {                          // nouvelle position fraîche de la vidéo
+    if (!yt.ad && yt.dur && t > 8 && !yt.mainDur) yt.mainDur = yt.dur;
     const playing = yt.state === 1 && !yt.ad;
     if (!playing) { clock.playing = false; clock.base = t; clock.at = at; return; }
     const n = now(), err = t - (clock.base + ((at - clock.at) / 1000) * clock.rate);
@@ -929,11 +933,11 @@ function startHost() {
   }
   function play(song) {
     Snd.stopMusic();
-    cur = { ...song, offset: store.get('off.' + song.id, 0) };
+    cur = { ...song, offset: store.get('off2.' + song.id, 0) };
     for (const p of players.values()) { p.songPts = 0; p.combo = 0; }
     hideResults();
     resetLyrics();
-    yt.ad = false; yt.dur = 0; clock.playing = false; clock.base = 0;
+    yt.ad = false; yt.dur = 0; yt.mainDur = cur.dur || 0; clock.playing = false; clock.base = 0;
     if (player && ytReady) player.loadVideoById(cur.id);
     hist = [{ id: song.id, title: song.title, author: song.author, dur: song.dur }, ...hist.filter((h) => h.id !== song.id)].slice(0, 40);
     store.set('hist', hist); renderLists(); renderNow();
@@ -1052,11 +1056,13 @@ function startHost() {
   paintSeg();
 
   // ---------- contrôles ----------
-  const setOffset = (v) => { if (!cur) return; cur.offset = Math.round(v * 10) / 10; store.set('off.' + cur.id, cur.offset); Ly.disp = -2; renderNow(); };
+  const setOffset = (v) => { if (!cur) return; cur.offset = Math.round(v * 10) / 10; store.set('off2.' + cur.id, cur.offset); Ly.disp = -2; renderNow(); };
   $('#offM').addEventListener('click', () => setOffset((cur?.offset || 0) - 0.2));
   $('#offP').addEventListener('click', () => setOffset((cur?.offset || 0) + 0.2));
+  $('#offV').addEventListener('click', () => { setOffset(0); toast('Décalage remis à zéro'); });
   $('#bSync').addEventListener('click', () => {
     if (!cur || !Ly.lines) { toast('Lance un son avec des paroles synchronisées'); return; }
+    if (yt.ad) { toast('Attends la fin de la pub pour caler les paroles'); return; }
     const L = Ly.lines[Math.max(0, Ly.disp)]; if (!L) return;
     setOffset(now() - L.t); toast('Paroles calées');
   });
@@ -1183,7 +1189,7 @@ function startHost() {
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) { const t = i / ctx.sampleRate; d[i] = t < 0.018 ? 0 : (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2) * Math.exp(-t * 1.1); } }
     room.rev = ctx.createConvolver(); room.rev.buffer = ir;
     const revOut = ctx.createGain(); revOut.gain.value = 0.85; room.rev.connect(revOut); revOut.connect(room.master);
-    try { await ctx.audioWorklet.addModule('autotune-worklet.js'); room.worklet = true; } catch { room.worklet = false; }
+    try { await ctx.audioWorklet.addModule('autotune-worklet.js?v=11'); room.worklet = true; } catch { room.worklet = false; }
     if (ctx.state === 'suspended') try { await ctx.resume(); } catch {}
     return ctx;
   }
