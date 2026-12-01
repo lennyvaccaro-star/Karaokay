@@ -77,11 +77,19 @@ input[type=range]{width:100%;accent-color:var(--acc);height:30px}
 .sbox{position:relative;width:min(86vw,760px);aspect-ratio:951/496}
 .pc{position:absolute;background:#121014;opacity:0;animation-fill-mode:both}
 .pc.l{transform-origin:50% 100%;animation:drop .62s cubic-bezier(.3,.0,.4,1) both}
-.pc.m{transform-origin:50% 100%;animation:run .85s cubic-bezier(.25,.6,.35,1) both,sing .45s ease-in-out 2 none;animation-delay:.95s,1.8s}
+.pc.m{transform-origin:50% 100%;animation:hopin 1.05s linear both,sing .5s ease-in-out 2 none;animation-delay:.9s,2s}
 .pc.s{animation:star .5s cubic-bezier(.2,1.4,.4,1) both,twinkle 1.2s ease-in-out 2.1s infinite;animation-delay:1.65s,2.15s}
 @keyframes drop{0%{opacity:0;transform:translateY(-160%)}35%{opacity:1}62%{transform:translateY(0) scale(1.1,.82)}76%{transform:translateY(-14%) scale(.95,1.06)}89%{transform:translateY(0) scale(1.03,.97)}100%{opacity:1;transform:none}}
-@keyframes run{0%{opacity:1;transform:translate(-115vw,-40%) rotate(-14deg)}45%{transform:translate(-30%,-55%) rotate(-4deg)}72%{transform:translate(0,0) scale(1.07,.88) rotate(2deg)}86%{transform:translate(0,-6%) scale(.97,1.03)}100%{opacity:1;transform:none}}
-@keyframes sing{0%,100%{transform:none}50%{transform:translateY(-4%) rotate(-3deg) scale(1.02)}}
+@keyframes hopin{
+  0%{opacity:0;transform:translateY(-95vh) scale(.9,1.12);animation-timing-function:cubic-bezier(.55,0,1,.6)}
+  8%{opacity:1}
+  42%{transform:translateY(0) scale(.94,1.08);animation-timing-function:ease-out}
+  50%{transform:translateY(0) scale(1.14,.8);animation-timing-function:cubic-bezier(.2,.7,.4,1)}
+  66%{transform:translateY(-16%) scale(.96,1.05);animation-timing-function:cubic-bezier(.6,0,.9,.5)}
+  80%{transform:translateY(0) scale(1.06,.92);animation-timing-function:ease-out}
+  90%{transform:translateY(0) scale(.98,1.02)}
+  100%{opacity:1;transform:none}}
+@keyframes sing{0%,100%{transform:none}50%{transform:translateY(-2.5%) scale(1.02,.99)}}
 @keyframes star{0%{opacity:0;transform:scale(0) rotate(-120deg)}70%{opacity:1;transform:scale(1.35) rotate(12deg)}100%{opacity:1;transform:none}}
 @keyframes twinkle{0%,100%{transform:none}50%{transform:scale(.8) rotate(20deg)}}
 

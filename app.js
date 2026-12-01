@@ -48,6 +48,55 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
 
+// ---------- petits sons d'interface (synthétisés, aucun fichier) ----------
+const UISound = (() => {
+  let ctx = null, out = null;
+  const on = () => store.get('uisnd', true) !== false;
+  const init = () => {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return true; }
+    try { ctx = new (window.AudioContext || window.webkitAudioContext)(); out = ctx.createGain(); out.gain.value = 0.5; out.connect(ctx.destination); return true; } catch { return false; }
+  };
+  const tone = (f0, f1, dur, type = 'sine', vol = 0.12, when = 0) => {
+    const t = ctx.currentTime + when, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.02);
+  };
+  const noise = (dur, freq, vol = 0.08) => {
+    const t = ctx.currentTime, n = Math.floor(ctx.sampleRate * dur), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 4);
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.2; g.gain.value = vol;
+    s.buffer = b; s.connect(f); f.connect(g); g.connect(out); s.start(t);
+  };
+  const KIT = {
+    tick: () => { noise(0.03, 3200, 0.14); tone(1250, 950, 0.05, 'sine', 0.05); },               // bouton classique
+    chip: () => { tone(1600, 1800, 0.045, 'sine', 0.06); },                                      // pastille
+    pri: () => { tone(523, 523, 0.12, 'triangle', 0.1); tone(784, 784, 0.22, 'triangle', 0.09, 0.07); }, // bouton principal
+    back: () => { tone(620, 380, 0.09, 'sine', 0.08); },                                         // fermer / retour
+    pop: () => { tone(380, 920, 0.08, 'sine', 0.11); noise(0.02, 2400, 0.05); },                 // avatar
+    tap: () => { tone(1050, 700, 0.04, 'square', 0.035); noise(0.025, 1800, 0.12); },            // tap tempo
+    on: () => { tone(660, 660, 0.07, 'sine', 0.08); tone(990, 990, 0.12, 'sine', 0.07, 0.06); },// micro allumé / plein écran
+    off: () => { tone(700, 420, 0.12, 'sine', 0.08); },
+    star: () => { [1318, 1568, 2093].forEach((f, i) => tone(f, f, 0.18, 'sine', 0.05, i * 0.05)); },
+  };
+  const kindOf = (el) => {
+    if (el.matches('[data-close],#bCloseDrawer,#bHome,#mBack')) return 'back';
+    if (el.matches('[data-tap],#mTap')) return 'tap';
+    if (el.matches('[data-av]')) return 'pop';
+    if (el.matches('#mGo,#bLocal,#bFull,#mMe,[data-mute]')) return el.matches('.muted,[data-mute]') ? 'off' : 'on';
+    if (el.matches('.btn.pri,.btn.acc,.play,.it .ac button.go')) return 'pri';
+    if (el.matches('.chip,[data-p],.it .ac button')) return 'chip';
+    return 'tick';
+  };
+  document.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('button,a,.pl,summary,[role=button]');
+    if (!el || el.disabled || !on() || !init()) return;
+    try { KIT[kindOf(el)](); } catch {}
+  }, true);
+  return { play: (k) => { if (on() && init() && KIT[k]) try { KIT[k](); } catch {} } };
+})();
+
 // ---------- avatars ----------
 const AVATARS = [
   { c: '#ff7a5c', e: 'dot', m: 'o', a: '' }, { c: '#f5b84b', e: 'happy', m: 'smile', a: 'phones' },
@@ -724,7 +773,7 @@ function startHost() {
     $('#rTitle').textContent = ps.length > 1 ? ps[0].name + ' remporte ce son' : 'Bien joué ' + ps[0].name;
     $('#rSub').textContent = cur && cur.title ? cur.title : '';
     $('#resList').innerHTML = ps.map((p, i) => `<div class="rrow${i === 0 ? ' first' : ''}" style="animation-delay:${i * 90}ms"><div class="rk">${i + 1}</div>${avatarSVG(p.av)}<div><b>${esc(p.name)}</b><div class="muted small">${fmtPts(p.pts)} pts au total</div></div><div class="sp">+${fmtPts(p.songPts)}<small>ce son</small></div></div>`).join('');
-    $('#results-over').hidden = false; game.classList.remove('idle');
+    $('#results-over').hidden = false; game.classList.remove('idle'); UISound.play('star');
     let n = 12; const tick = () => { $('#rCount').textContent = queue.length ? `Son suivant dans ${n} s` : ''; if (n-- <= 0) { next(true); return; } resT = setTimeout(tick, 1000); };
     clearTimeout(resT); tick();
   }
@@ -905,12 +954,14 @@ function startHost() {
           <li>Colle-la ici. Conseil : restreins-la à l'adresse de ton site.</li>
         </ol>Environ 100 recherches gratuites par jour.</div>
       <div class="field"><label>Données de cet appareil</label><div class="seg" style="margin:0"><button class="chip" data-clear="hist">Vider l'historique</button><button class="chip" data-clear="queue">Vider la file</button><button class="chip" data-clear="pts">Points de tous à 0</button></div></div>
+      <div class="field"><label>Sons des boutons</label><div class="seg" style="margin:0"><button class="chip ${store.get('uisnd', true) !== false ? 'on' : ''}" data-snd>${store.get('uisnd', true) !== false ? 'Activés' : 'Coupés'}</button></div></div>
       <p class="muted small">Karaokay · concept imaginé et créé par Lenny Vaccaro, 1er décembre 2026. © 2026 Lenny Vaccaro, tous droits réservés.</p>`;
     el.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.hasAttribute('data-save')) { store.set('ytkey', el.querySelector('#kIn').value.trim()); toast('Clé enregistrée'); closeSheet && closeSheet(); openDrawer(); if ($('#sInput').value.trim()) $('#sForm').requestSubmit(); }
       if (b.dataset.clear === 'hist') { hist = []; store.set('hist', hist); renderLists(); toast('Historique vidé'); }
       if (b.dataset.clear === 'queue') { queue = []; store.set('queue', queue); renderLists(); toast('File vidée'); }
+      if (b.hasAttribute('data-snd')) { const v = store.get('uisnd', true) === false; store.set('uisnd', v); b.classList.toggle('on', v); b.textContent = v ? 'Activés' : 'Coupés'; }
       if (b.dataset.clear === 'pts') { for (const p of players.values()) { p.pts = 0; p.songPts = 0; p.combo = 0; } sendRanks(); toast('Tous les points sont à 0'); }
     });
     openSheet('Réglages', el);
@@ -1034,7 +1085,7 @@ function startHost() {
     p.name = String(name || p.name).slice(0, 14) || 'Micro'; p.av = clamp(parseInt(av, 10) || 0, 0, AVATARS.length - 1); p.online = true;
     m.pid = pid;
     renderBoard(); sendRanks();
-    toast(isNew ? p.name + ' rejoint la partie' : p.name + ' est de retour');
+    toast(isNew ? p.name + ' rejoint la partie' : p.name + ' est de retour'); UISound.play('pop');
   }
   function attachStream(m, stream) {
     if (m.chain) m.chain.stop();
