@@ -1,6 +1,7 @@
 name: App Mac
 
-# Fabrique l'appli Karaokay pour Mac (Apple Silicon + Intel) et la publie dans « Releases ».
+# Fabrique l'appli Karaokay pour Mac (Apple Silicon et Intel) et la publie dans « Releases ».
+# Construite sur Linux (toujours disponible), signée ad hoc avec rcodesign.
 on:
   push:
     paths:
@@ -13,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -25,23 +26,36 @@ jobs:
         working-directory: desktop
         run: npm install --no-audit --no-fund
 
-      - name: Construire l'appli
+      - name: Construire (Apple Silicon et Intel)
         working-directory: desktop
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: npx electron-builder --mac dir --universal --publish never
+        run: |
+          npx electron-builder --mac dir --arm64 --publish never
+          npx electron-builder --mac dir --x64 --publish never
+          ls -la dist
+
+      - name: Outil de signature
+        run: |
+          V=0.29.0
+          if curl -fsSL -o rc.tgz "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F$V/apple-codesign-$V-x86_64-unknown-linux-musl.tar.gz"; then
+            tar xzf rc.tgz && sudo mv apple-codesign-*/rcodesign /usr/local/bin/
+          else
+            cargo install --locked apple-codesign && sudo cp ~/.cargo/bin/rcodesign /usr/local/bin/
+          fi
+          rcodesign --version
 
       - name: Signer (ad hoc) et emballer
         working-directory: desktop
         run: |
-          APP="$(ls -d dist/mac-universal/*.app | head -n1)"
-          codesign --force --deep --sign - "$APP"
-          codesign --verify --deep --verbose=2 "$APP"
-          mkdir -p out dmg
-          ditto -c -k --keepParent "$APP" out/Karaokay-Mac.zip
-          cp -R "$APP" dmg/
-          ln -s /Applications dmg/Applications
-          hdiutil create -volname Karaokay -srcfolder dmg -ov -format UDZO out/Karaokay-Mac.dmg
+          mkdir -p out
+          for pair in "mac-arm64:Apple-Silicon" "mac:Intel"; do
+            src="${pair%%:*}"; name="${pair##*:}"
+            APP="$(ls -d dist/$src/*.app | head -n1)"
+            rcodesign sign "$APP"
+            (cd "$(dirname "$APP")" && zip -qry "$GITHUB_WORKSPACE/desktop/out/Karaokay-Mac-$name.zip" "$(basename "$APP")")
+          done
+          ls -la out
 
       - name: Publier
         uses: softprops/action-gh-release@v2
@@ -51,8 +65,11 @@ jobs:
           body: |
             Karaokay pour Mac, avec bloqueur de pubs intégré. Concept imaginé et créé par Lenny Vaccaro. © 2026 Lenny Vaccaro.
 
-            Installation : ouvre Karaokay-Mac.dmg et glisse Karaokay dans Applications.
-            Premier lancement : Réglages Système → Confidentialité et sécurité → « Ouvrir quand même ».
+            • Mac récent (puce M1, M2, M3, M4…) : Karaokay-Mac-Apple-Silicon.zip
+            • Mac plus ancien (processeur Intel) : Karaokay-Mac-Intel.zip
+
+            Décompresse, glisse Karaokay dans Applications, puis au premier lancement :
+            Réglages Système → Confidentialité et sécurité → « Ouvrir quand même ».
           files: |
-            desktop/out/Karaokay-Mac.dmg
-            desktop/out/Karaokay-Mac.zip
+            desktop/out/Karaokay-Mac-Apple-Silicon.zip
+            desktop/out/Karaokay-Mac-Intel.zip
