@@ -144,7 +144,7 @@ const Snd = (() => {
     return 'tick';
   };
   document.addEventListener('pointerdown', (e) => {
-    if (!init()) return;
+    if (!ctx || !running()) return;
     if (musicWanted && musOn() && !playing) startMusic();
     const el = e.target.closest('button,a,.pl,summary,[role=button]');
     if (!el || el.disabled || !uiOn()) return;
@@ -178,7 +178,8 @@ const Snd = (() => {
   }
   function startMusic() {
     musicWanted = true;
-    if (!musOn() || !init() || !running() || playing) return;
+    if (!musOn() || !ctx || playing) return;
+    if (!running()) { ctx.resume().catch(() => {}); setTimeout(() => { if (musicWanted && !playing && running()) startMusic(); }, 300); return; }
     playing = true; step = 0; bar = 0; nextT = ctx.currentTime + 0.08;
     mus.gain.cancelScheduledValues(ctx.currentTime); mus.gain.setTargetAtTime(0.32, ctx.currentTime, 0.4);
     sched(); timer = setInterval(sched, 25);
@@ -192,13 +193,18 @@ const Snd = (() => {
   }
 
   // --- sons de l'ouverture ---
-  function splash(timeline) {
-    if (!init() || !running()) return;
+  function splash(timeline, startedAt = performance.now(), tries = 0) {
+    if (!ctx) return;
+    if (!running()) { if (tries < 30) setTimeout(() => splash(timeline, startedAt, tries + 1), 50); return; }
     splashBus = ctx.createGain(); splashBus.gain.value = uiOn() ? 0.9 : 0; splashBus.connect(out);
-    const t0 = ctx.currentTime, d = splashBus;
+    const t0 = ctx.currentTime - (performance.now() - startedAt) / 1000, d = splashBus;
+    const late = (x) => t0 + x < ctx.currentTime - 0.02;
+    timeline = { ...timeline, letters: timeline.letters.filter((x) => !late(x)).map((x) => x) };
+    if (late(timeline.land)) return;
     const plips = [64, 67, 69, 71, 74, 76, 79];
-    timeline.letters.forEach((lt, i) => {
-      const t = t0 + lt, f = mtof(plips[i]);
+    const skip = 7 - timeline.letters.length;
+    timeline.letters.forEach((lt, j) => {
+      const i = j + skip, t = t0 + lt, f = mtof(plips[i]);
       const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle';
       o.frequency.setValueAtTime(f * 0.6, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.04);
       env(g, t, 0.004, 0.26, 0.18); o.connect(g); g.connect(d); g.connect(rev); o.start(t); o.stop(t + 0.25);
@@ -210,11 +216,17 @@ const Snd = (() => {
     bass(th, 28, 0.5, 0.6, d);
     choir(th + 0.03, [64, 68, 71, 76], 2.4, 0.95, d);
     kick(t0 + timeline.hop, 0.5, d);              // petit rebond
-    [1318, 1760, 2637].forEach((f, i) => tone(f, f, 0.25, 'sine', 0.05, timeline.star - (ctx.currentTime - t0) + i * 0.06, d));
+    [1318, 1760, 2637].forEach((f, i) => tone(f, f, 0.25, 'sine', 0.05, Math.max(0, timeline.star - (ctx.currentTime - t0)) + i * 0.06, d));
   }
   function fadeSplash() { if (splashBus) splashBus.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.25); }
 
-  const unlock = async () => { if (!init()) return false; try { await ctx.resume(); } catch {} return running(); };
+  const unlock = () => {
+    if (!init()) return;
+    try { ctx.resume(); } catch {}
+    try { const bf = ctx.createBuffer(1, 1, 22050), sc = ctx.createBufferSource(); sc.buffer = bf; sc.connect(ctx.destination); sc.start(0); } catch {}
+    if (musicWanted && musOn() && !playing) setTimeout(startMusic, 60);
+  };
+  ['click', 'touchend', 'keydown'].forEach((ev) => document.addEventListener(ev, unlock, true));
   return { init, unlock, running, play: (k) => { if (uiOn() && init() && KIT[k]) try { KIT[k](); } catch {} }, startMusic, stopMusic, splash, fadeSplash, isMusicOn: musOn };
 })();
 const UISound = Snd;
@@ -373,15 +385,15 @@ function splashIntro(done) {
       return `<i class="pc ${cls}" style="${st}"></i>`;
     }).join('');
     Snd.splash({ letters: order.slice(0, 7).map((_, i) => 0.15 + i * 0.09 + 0.385), land: 1.34, hop: 1.74, star: 2.0 });
-    setTimeout(() => sp.addEventListener('pointerdown', end, { once: true }), 300);
+    setTimeout(() => sp.addEventListener('click', end, { once: true }), 400);
     setTimeout(end, matchMedia('(prefers-reduced-motion: reduce)').matches ? 1200 : 3600);
   };
-  // Les navigateurs n'autorisent le son qu'après un geste : on demande un toucher pour entrer.
-  Snd.init();
-  if (Snd.running()) { start(); return; }
+  // Le son n'est permis qu'après un geste (sur iPhone : au moment où le doigt se relève).
+  // L'animation part tout de suite ; le son la rejoint dès que l'audio est débloqué.
   tapin.hidden = false;
-  const go = async () => { removeEventListener('keydown', go); await Snd.unlock(); start(); };
-  sp.addEventListener('pointerdown', go, { once: true });
+  const go = () => { if (started) return; Snd.unlock(); start(); };
+  tapin.addEventListener('click', go);
+  tapin.addEventListener('touchend', (e) => { e.preventDefault(); go(); });
   addEventListener('keydown', go, { once: true });
 }
 
